@@ -177,7 +177,7 @@ func runServer(cfg config, log *slog.Logger) error {
 		Public:         public,
 		Audit:          catalog,
 		Accounts:       accounts,
-		Site:           web.New(public, catalog, stats, cfg.baseURL, nil, log),
+		Site:           web.New(public, catalog, stats, cfg.baseURL, nil, log).WithPreview(accounts),
 		Editorial:      editorial,
 		Statistics:     stats,
 		Consultations:  consultations,

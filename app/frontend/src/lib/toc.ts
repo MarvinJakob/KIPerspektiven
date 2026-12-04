@@ -7,10 +7,10 @@
 export const TOC_MEDIA = '(max-width: 650px)';
 
 /**
- * Startseite, redaktionelle Themenseiten, Themenartikel, einzelne Beiträge und die Inhaltsseiten.
+ * Startseite, redaktionelle Themenseiten, Themenartikel samt ihrer Vorschau (#141), einzelne Beiträge und die Inhaltsseiten.
  * Ausgenommen sind Übersichten, die KI-Readiness-Selbsteinschätzung (`themen/ai-audit…`) und alle übrigen Seiten.
  */
-const SCOPE = /^\/(de|en)(\/|\/(themen\/(?!ai-audit\/?$)[^/]+|themenartikel\/[^/]+|blog\/[^/]+|ki-verstehen|ki-einsatzfelder)\/?)?$/;
+const SCOPE = /^\/(de|en)(\/|\/(themen\/(?!ai-audit\/?$)[^/]+|themenartikel\/[^/]+|vorschau\/themenartikel|blog\/[^/]+|ki-verstehen|ki-einsatzfelder)\/?)?$/;
 
 export const tocEnabled = (pathname: string) => SCOPE.test(pathname);
 

@@ -87,6 +87,23 @@ func (s *apiServer) AdminCreateArticle(ctx context.Context, req api.AdminCreateA
 	return api.AdminCreateArticle201JSONResponse(article), err
 }
 
+// AdminPreviewArticle liefert einen Bearbeitungsstand in der Form der Artikelseite, ohne zu speichern (Ticket #141).
+func (s *apiServer) AdminPreviewArticle(ctx context.Context, req api.AdminPreviewArticleRequestObject) (api.AdminPreviewArticleResponseObject, error) {
+	if req.Body == nil {
+		return api.AdminPreviewArticle400JSONResponse{BadRequestJSONResponse: api.BadRequestJSONResponse{Message: msgNoBody}}, nil
+	}
+	id, _ := identityFrom(ctx)
+	article, err := s.editorial.PreviewArticle(ctx, id.UserID, *req.Body)
+	if errors.Is(err, service.ErrNotFound) {
+		return api.AdminPreviewArticle404JSONResponse{NotFoundJSONResponse: api.NotFoundJSONResponse{Message: "Themenartikel nicht gefunden."}}, nil
+	}
+	var validation *service.ValidationError
+	if errors.As(err, &validation) {
+		return api.AdminPreviewArticle422JSONResponse{UnprocessableJSONResponse: api.UnprocessableJSONResponse{Message: validation.Msg}}, nil
+	}
+	return api.AdminPreviewArticle200JSONResponse(article), err
+}
+
 func (s *apiServer) AdminDeleteArticle(ctx context.Context, req api.AdminDeleteArticleRequestObject) (api.AdminDeleteArticleResponseObject, error) {
 	err := s.editorial.DeleteArticle(ctx, req.Id)
 	if errors.Is(err, service.ErrNotFound) {

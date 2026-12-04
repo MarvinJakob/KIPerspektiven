@@ -24,6 +24,15 @@ describe('REQ-98-AC1/AC4: Geltungsbereich und Breakpoint', () => {
   ])('%s ist ausgenommen (Übersicht, Selbsteinschätzung, Redaktion, sonstige Seiten)', (path) => {
     expect(tocEnabled(path)).toBe(false);
   });
+
+  // Anforderung #141, REQ-141-AC2: Die Vorschau eines Themenartikels zeigt mobil dasselbe Inhaltsverzeichnis wie die Artikelseite.
+  it.each(['/de/vorschau/themenartikel', '/en/vorschau/themenartikel', '/de/vorschau/themenartikel/'])('REQ-141-AC2: %s liegt im Geltungsbereich', (path) => {
+    expect(tocEnabled(path)).toBe(true);
+  });
+
+  it.each(['/de/vorschau', '/de/vorschau/blog', '/de/vorschau/themenartikel/12'])('REQ-141-AC2: %s ist keine Vorschauseite und bleibt ausgenommen', (path) => {
+    expect(tocEnabled(path)).toBe(false);
+  });
 });
 
 function dom(html: string) {

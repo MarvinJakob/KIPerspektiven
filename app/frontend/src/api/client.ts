@@ -176,3 +176,21 @@ export async function sendContactMessage(body: ContactMessageInput) {
   const { response } = await client.POST('/api/contact-messages', { body });
   if (!response.ok) throw new ApiError(response.status, response.statusText);
 }
+
+export type ArticlePreviewInput = components['schemas']['ArticlePreviewInput'];
+export type PublishedArticle = components['schemas']['PublishedArticle'];
+
+/**
+ * Vorschau eines Themenartikels (Ticket #141): liefert den Bearbeitungsstand aus dem Editor in der Form der
+ * Artikelseite, ohne zu speichern. Verlangt eine Sitzung mit Redaktionsberechtigung; das CSRF-Token der Sitzung
+ * kommt aus /api/auth/me. Bewusst ohne unwrap: Eine abgelaufene Sitzung führt nicht zur Anmeldung, sondern zu
+ * einem Hinweis in der Vorschau.
+ */
+export async function previewArticle(body: ArticlePreviewInput): Promise<PublishedArticle> {
+  const message = (error: unknown, response: Response) => (error as { message?: string } | undefined)?.message ?? response.statusText;
+  const me = await client.GET('/api/auth/me');
+  if (!me.data) throw new ApiError(me.response.status, message(me.error, me.response));
+  const { data, error, response } = await client.POST('/api/admin/articles/preview', { body, headers: { 'X-CSRF-Token': me.data.csrfToken } });
+  if (!data) throw new ApiError(response.status, message(error, response));
+  return data;
+}

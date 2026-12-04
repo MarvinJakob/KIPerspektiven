@@ -29,13 +29,13 @@ const published = (input: Input) => json({ lang: input.lang, content: input.lang
 
 let root: Root;
 let host: HTMLElement;
-let leave: ReturnType<typeof vi.fn>;
+let leave: ReturnType<typeof vi.fn<(target: string) => void>>;
 const originalLeave = previewWindow.leave;
 
 beforeEach(() => {
   host = document.createElement('div');
   document.body.appendChild(host);
-  leave = vi.fn();
+  leave = vi.fn<(target: string) => void>();
   previewWindow.leave = leave;
 });
 afterEach(() => {

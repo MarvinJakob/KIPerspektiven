@@ -18,8 +18,8 @@ const paragraph = (text: string) => ({ kind: 'paragraph', text });
 function drafts(editor: Session) {
   const created: number[] = [];
   return {
-    async create(de: Text, en?: Text): Promise<Article> {
-      const res = await editor.send('POST', api, { status: 'draft', de, ...(en ? { en } : {}) });
+    async create(de: Text, en?: Text, authorId?: number): Promise<Article> {
+      const res = await editor.send('POST', api, { status: 'draft', de, ...(en ? { en } : {}), ...(authorId ? { authorId } : {}) });
       expect(res.status(), await res.text()).toBe(201);
       const article = (await res.json()) as Article;
       created.push(article.id);
@@ -68,7 +68,8 @@ async function leavePreview(preview: Page, how: 'click' | 'keyboard' = 'click') 
   if (how === 'click') await backButton(preview).click();
   else {
     await backButton(preview).focus();
-    await preview.keyboard.press('Enter');
+    // Der Tab schließt sich mit dem Tastendruck; die Rückmeldung zum Loslassen der Taste kommt dann nicht mehr an.
+    await preview.keyboard.press('Enter').catch(() => undefined);
   }
   await closed;
 }
@@ -80,6 +81,10 @@ async function openEditor(page: Page, article: Article) {
 
 test.describe('Vorschau aus dem Editor', () => {
   test.use({ storageState: AUTH.editor });
+  // Der Editor warnt beim Verlassen mit ungespeicherten Eingaben (REQ-136-AC14); die Tests wechseln trotzdem die Seite.
+  test.beforeEach(({ page }) => {
+    page.on('dialog', (dialog) => void dialog.accept());
+  });
 
   test('REQ-141-AC1: neuer und gespeicherter Entwurf erscheinen als gekennzeichnete Vorschau mit ungespeicherten Änderungen', async ({ page, editor }) => {
     const store = drafts(editor);
@@ -156,6 +161,11 @@ test.describe('Vorschau aus dem Editor', () => {
       { title: `Spalte ohne Untertitel ${tag}`, blocks },
     ];
 
+    // Autorenangabe: ein wählbares Konto mit Anzeigenamen, nicht das eigene. Die Vorschau zeigt den gewählten Autor.
+    const authors = ((await (await editor.get('/api/admin/authors')).json()) as { items: { id: number; displayName: string }[] }).items;
+    const author = authors.find((a) => a.displayName && a.id !== editor.me.id);
+    expect(author, 'Testdaten enthalten ein weiteres Autorenkonto mit Anzeigenamen').toBeDefined();
+
     /** Seitenaufbau und Maße des Artikels; von React erzeugte Kennungen sind je Seite verschieden und werden vereinheitlicht. */
     const snapshot = async (p: Page, width: number) => {
       await p.setViewportSize({ width, height: 900 });
@@ -163,6 +173,10 @@ test.describe('Vorschau aus dem Editor', () => {
       await expect(article.locator('h1')).toBeVisible();
       await expect.poll(() => article.locator('img').evaluateAll((imgs) => imgs.every((img) => (img as HTMLImageElement).complete && (img as HTMLImageElement).naturalWidth > 0))).toBe(true);
       await p.evaluate(() => document.fonts.ready.then(() => undefined));
+      // Mobil gehört das Inhaltsverzeichnis der Artikelseite dazu (#98); es macht die Abschnittsüberschriften zu Sprungzielen.
+      const toc = p.locator('nav.toc .toc-toggle');
+      if (width <= 650) await expect(toc, 'mobiles Inhaltsverzeichnis').toBeVisible();
+      else await expect(toc).toHaveCount(0);
       return article.evaluate((el) => {
         const origin = el.getBoundingClientRect();
         const px = (n: number) => Math.round(n);
@@ -183,14 +197,14 @@ test.describe('Vorschau aus dem Editor', () => {
 
     try {
       for (const de of variants) {
-        const draft = await store.create(de);
+        const draft = await store.create(de, undefined, author!.id);
         await openEditor(page, draft);
         const preview = await openPreview(page);
         const before = { desktop: await snapshot(preview, 1280), mobile: await snapshot(preview, 375) };
         const subtitle = preview.locator('main article .article-subtitle');
         if (de.subtitle) await expect(subtitle).toHaveText(de.subtitle);
         else await expect(subtitle, 'ohne Untertitel entfällt die Zeile in der Vorschau').toHaveCount(0);
-        await expect(preview.locator('main article .byline strong')).toHaveText(editor.me.displayName);
+        await expect(preview.locator('main article .byline strong')).toHaveText(author!.displayName);
         await leavePreview(preview);
 
         await store.publish(draft.id);

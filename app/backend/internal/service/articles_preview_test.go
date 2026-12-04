@@ -206,14 +206,14 @@ func TestREQ141A1NichtSpeicherbarerStandWirdMitMeldungAbgewiesen(t *testing.T) {
 	badLink := articleText(api.ArticleBlock{Kind: "paragraph", Text: "Hier", Spans: []api.ArticleSpan{{Start: 0, End: 4, Href: "javascript:alert(1)"}}})
 	missing := int64(4711)
 	rejected := map[string]api.ArticlePreviewInput{
-		"Bild ohne Alternativtext":           {Lang: "de", De: noAlt},
-		"unzulässiges Linkziel":              {Lang: "de", De: badLink},
-		"Titel fehlt":                        {Lang: "de", De: api.ArticleText{Title: "  ", Blocks: valid.Blocks}},
-		"englische Fassung fehlerhaft":       {Lang: "en", De: valid, En: &noAlt},
-		"Autor ohne Redaktionsberechtigung":  {Lang: "de", De: valid, AuthorId: &marketing.ID},
-		"Autor unbekannt":                    {Lang: "de", De: valid, AuthorId: &missing},
-		"unbekannte Sprache":                 {Lang: "fr", De: valid},
-		"unbekanntes Layout":                 {Lang: "de", De: api.ArticleText{Title: "T", Layout: "poster", Blocks: valid.Blocks}},
+		"Bild ohne Alternativtext":          {Lang: "de", De: noAlt},
+		"unzulässiges Linkziel":             {Lang: "de", De: badLink},
+		"Titel fehlt":                       {Lang: "de", De: api.ArticleText{Title: "  ", Blocks: valid.Blocks}},
+		"englische Fassung fehlerhaft":      {Lang: "en", De: valid, En: &noAlt},
+		"Autor ohne Redaktionsberechtigung": {Lang: "de", De: valid, AuthorId: &marketing.ID},
+		"Autor unbekannt":                   {Lang: "de", De: valid, AuthorId: &missing},
+		"unbekannte Sprache":                {Lang: "fr", De: valid},
+		"unbekanntes Layout":                {Lang: "de", De: api.ArticleText{Title: "T", Layout: "poster", Blocks: valid.Blocks}},
 	}
 	for name, in := range rejected {
 		_, err := e.PreviewArticle(ctx, admin.ID, in)
