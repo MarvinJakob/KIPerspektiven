@@ -58,6 +58,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/articles/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Vorschau eines Themenartikels
+         * @description Ticket #141: Liefert den übergebenen Bearbeitungsstand in der Form der öffentlichen Artikelseite, ohne
+         *     etwas zu speichern. Geprüft wird die angezeigte Sprachfassung mit den Regeln des Speicherns. Fehlt die
+         *     englische Fassung, kommt wie auf der Webseite die deutsche zurück.
+         */
+        post: operations["adminPreviewArticle"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/articles": {
         parameters: {
             query?: never;
@@ -1001,6 +1023,19 @@ export interface components {
             de: components["schemas"]["ArticleText"];
             en?: components["schemas"]["ArticleText"];
         };
+        /** @description Ticket #141: Bearbeitungsstand eines Themenartikels für die Vorschau */
+        ArticlePreviewInput: {
+            lang: components["schemas"]["Lang"];
+            /**
+             * Format: int64
+             * @description Gespeicherter Artikel, zu dem der Bearbeitungsstand gehört; fehlt bei einem neuen Artikel
+             */
+            id?: number;
+            /** Format: int64 */
+            authorId?: number;
+            de: components["schemas"]["ArticleText"];
+            en?: components["schemas"]["ArticleText"];
+        };
         EditorArticle: {
             /** Format: int64 */
             id: number;
@@ -1768,6 +1803,35 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    adminPreviewArticle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ArticlePreviewInput"];
+            };
+        };
+        responses: {
+            /** @description Vorschau eines Themenartikels */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublishedArticle"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
         };
     };
