@@ -64,14 +64,17 @@ async function openPreview(page: Page, how: 'click' | 'keyboard' = 'click'): Pro
 
 /** Verlässt die Vorschau über „Zurück zum Editor“; der Tab schließt sich. */
 async function leavePreview(preview: Page, how: 'click' | 'keyboard' = 'click') {
-  const closed = preview.waitForEvent('close');
-  if (how === 'click') await backButton(preview).click();
+  await expect(backButton(preview)).toBeVisible();
+  const closed = preview.waitForEvent('close', { timeout: 10_000 });
+  // Der Tab schließt sich mit dem Klick oder Tastendruck. Playwright meldet die Aktion dann je nach Zeitpunkt als
+  // abgebrochen („Target page … has been closed“). Maßgeblich ist deshalb, dass der Tab geschlossen ist.
+  if (how === 'click') await backButton(preview).click().catch(() => undefined);
   else {
     await backButton(preview).focus();
-    // Der Tab schließt sich mit dem Tastendruck; die Rückmeldung zum Loslassen der Taste kommt dann nicht mehr an.
     await preview.keyboard.press('Enter').catch(() => undefined);
   }
   await closed;
+  expect(preview.isClosed(), '„Zurück zum Editor“ schließt die Vorschau').toBe(true);
 }
 
 async function openEditor(page: Page, article: Article) {
