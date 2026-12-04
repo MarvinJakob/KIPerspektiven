@@ -329,6 +329,17 @@ type ArticleList struct {
 	Items []ArticleSummary `json:"items"`
 }
 
+// ArticlePreviewInput Ticket #141: Bearbeitungsstand eines Themenartikels für die Vorschau
+type ArticlePreviewInput struct {
+	AuthorId *int64       `json:"authorId,omitempty"`
+	De       ArticleText  `json:"de"`
+	En       *ArticleText `json:"en,omitempty"`
+
+	// Id Gespeicherter Artikel, zu dem der Bearbeitungsstand gehört; fehlt bei einem neuen Artikel
+	Id   *int64 `json:"id,omitempty"`
+	Lang Lang   `json:"lang"`
+}
+
 // ArticleSpan Formatierung eines Textbereichs (Ticket #136). start und end sind Positionen im zugehörigen Text in
 // UTF-16-Codeeinheiten, end ist ausschließend. Bereiche überlappen sich nicht und sind aufsteigend sortiert.
 type ArticleSpan struct {
@@ -1131,6 +1142,9 @@ type AdminCreateArticleJSONRequestBody = ArticleInput
 // AdminUploadArticleImageMultipartRequestBody defines body for AdminUploadArticleImage for multipart/form-data ContentType.
 type AdminUploadArticleImageMultipartRequestBody AdminUploadArticleImageMultipartBody
 
+// AdminPreviewArticleJSONRequestBody defines body for AdminPreviewArticle for application/json ContentType.
+type AdminPreviewArticleJSONRequestBody = ArticlePreviewInput
+
 // AdminUpdateArticleJSONRequestBody defines body for AdminUpdateArticle for application/json ContentType.
 type AdminUpdateArticleJSONRequestBody = ArticleInput
 
@@ -1190,6 +1204,9 @@ type ServerInterface interface {
 	// AdminUploadArticleImage Artikelbild hochladen
 	// (PUT /api/admin/articles/media)
 	AdminUploadArticleImage(w http.ResponseWriter, r *http.Request)
+	// AdminPreviewArticle Vorschau eines Themenartikels
+	// (POST /api/admin/articles/preview)
+	AdminPreviewArticle(w http.ResponseWriter, r *http.Request)
 	// AdminDeleteArticle Themenartikel löschen
 	// (DELETE /api/admin/articles/{id})
 	AdminDeleteArticle(w http.ResponseWriter, r *http.Request, id Id)
@@ -1390,6 +1407,20 @@ func (siw *ServerInterfaceWrapper) AdminUploadArticleImage(w http.ResponseWriter
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.AdminUploadArticleImage(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AdminPreviewArticle operation middleware
+func (siw *ServerInterfaceWrapper) AdminPreviewArticle(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AdminPreviewArticle(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2807,6 +2838,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/admin/articles/{id}", wrapper.AdminGetArticle)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/admin/articles/{id}", wrapper.AdminUpdateArticle)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/admin/articles/media", wrapper.AdminUploadArticleImage)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/admin/articles/preview", wrapper.AdminPreviewArticle)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/articles", wrapper.ListArticles)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/articles/{id}", wrapper.GetArticle)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/topics/{slug}/article", wrapper.GetTopicArticle)
@@ -3080,6 +3112,98 @@ func (response AdminUploadArticleImage403JSONResponse) VisitAdminUploadArticleIm
 type AdminUploadArticleImage422JSONResponse struct{ UnprocessableJSONResponse }
 
 func (response AdminUploadArticleImage422JSONResponse) VisitAdminUploadArticleImageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminPreviewArticleRequestObject struct {
+	Body *AdminPreviewArticleJSONRequestBody
+}
+
+type AdminPreviewArticleResponseObject interface {
+	VisitAdminPreviewArticleResponse(w http.ResponseWriter) error
+}
+
+type AdminPreviewArticle200JSONResponse PublishedArticle
+
+func (response AdminPreviewArticle200JSONResponse) VisitAdminPreviewArticleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminPreviewArticle400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response AdminPreviewArticle400JSONResponse) VisitAdminPreviewArticleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminPreviewArticle401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response AdminPreviewArticle401JSONResponse) VisitAdminPreviewArticleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminPreviewArticle403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response AdminPreviewArticle403JSONResponse) VisitAdminPreviewArticleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminPreviewArticle404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response AdminPreviewArticle404JSONResponse) VisitAdminPreviewArticleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminPreviewArticle422JSONResponse struct{ UnprocessableJSONResponse }
+
+func (response AdminPreviewArticle422JSONResponse) VisitAdminPreviewArticleResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -6411,6 +6535,9 @@ type StrictServerInterface interface {
 	// AdminUploadArticleImage Artikelbild hochladen
 	// (PUT /api/admin/articles/media)
 	AdminUploadArticleImage(ctx context.Context, request AdminUploadArticleImageRequestObject) (AdminUploadArticleImageResponseObject, error)
+	// AdminPreviewArticle Vorschau eines Themenartikels
+	// (POST /api/admin/articles/preview)
+	AdminPreviewArticle(ctx context.Context, request AdminPreviewArticleRequestObject) (AdminPreviewArticleResponseObject, error)
 	// AdminDeleteArticle Themenartikel löschen
 	// (DELETE /api/admin/articles/{id})
 	AdminDeleteArticle(ctx context.Context, request AdminDeleteArticleRequestObject) (AdminDeleteArticleResponseObject, error)
@@ -6687,6 +6814,37 @@ func (sh *strictHandler) AdminUploadArticleImage(w http.ResponseWriter, r *http.
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(AdminUploadArticleImageResponseObject); ok {
 		if err := validResponse.VisitAdminUploadArticleImageResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AdminPreviewArticle operation middleware
+func (sh *strictHandler) AdminPreviewArticle(w http.ResponseWriter, r *http.Request) {
+	var request AdminPreviewArticleRequestObject
+
+	var body AdminPreviewArticleJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.AdminPreviewArticle(ctx, request.(AdminPreviewArticleRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AdminPreviewArticle")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AdminPreviewArticleResponseObject); ok {
+		if err := validResponse.VisitAdminPreviewArticleResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

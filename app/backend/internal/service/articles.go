@@ -136,6 +136,11 @@ func encodeArticleText(text api.ArticleText) (string, error) {
 	if err := validateArticleText(text); err != nil {
 		return "", err
 	}
+	return marshalArticleText(text)
+}
+
+// marshalArticleText liefert die gespeicherte Form einer Fassung ohne Prüfung: Titel und Untertitel ohne Rand.
+func marshalArticleText(text api.ArticleText) (string, error) {
 	text.Title = strings.TrimSpace(text.Title)
 	text.Subtitle = strings.TrimSpace(text.Subtitle)
 	if text.Blocks == nil {
@@ -274,16 +279,84 @@ func (p *Public) Article(ctx context.Context, id int64, lang Lang) (api.Publishe
 	if err != nil {
 		return api.PublishedArticle{}, articleError(err)
 	}
-	out := api.PublishedArticle{Lang: "de", AuthorName: row.DisplayName, Updated: row.Updated}
-	if row.StorageKey.Valid {
-		out.AuthorAvatar = &api.Avatar{Src: media.URL(row.StorageKey.String, row.MimeType.String, "480"), Width: int(row.Width.Int64), Height: int(row.Height.Int64)}
+	author := store.GetPublicAuthorRow{DisplayName: row.DisplayName, StorageKey: row.StorageKey, MimeType: row.MimeType, Width: row.Width, Height: row.Height}
+	return publishedArticle(row.De, row.En, lang, author, row.Updated)
+}
+
+// publishedArticle baut die Fassung der Artikelseite aus den gespeicherten Texten: Englisch nur, wenn die
+// Fassung vorhanden ist, sonst Deutsch. Die Vorschau (Ticket #141) nutzt denselben Weg wie die Webseite.
+func publishedArticle(de string, en sql.NullString, lang Lang, author store.GetPublicAuthorRow, updated string) (api.PublishedArticle, error) {
+	out := api.PublishedArticle{Lang: "de", AuthorName: author.DisplayName, Updated: updated}
+	if author.StorageKey.Valid {
+		out.AuthorAvatar = &api.Avatar{Src: media.URL(author.StorageKey.String, author.MimeType.String, "480"), Width: int(author.Width.Int64), Height: int(author.Height.Int64)}
 	}
-	content := row.De
-	if lang == EN && row.En.Valid {
-		out.Lang, content = "en", row.En.String
+	content := de
+	if lang == EN && en.Valid {
+		out.Lang, content = "en", en.String
 	}
-	err = json.Unmarshal([]byte(content), &out.Content)
+	err := json.Unmarshal([]byte(content), &out.Content)
 	return out, err
+}
+
+// PreviewArticle liefert einen Bearbeitungsstand so, wie ihn die Artikelseite nach dem Speichern und
+// Veröffentlichen zeigte, ohne etwas zu speichern (Ticket #141). Geprüft wird die angezeigte Fassung mit den
+// Regeln des Speicherns; so stellt die Vorschau nur dar, was sich veröffentlichen lässt. Autor und Stand
+// folgen SaveArticle: gewählter Autor, sonst der gespeicherte, sonst das eigene Konto; der Stand bleibt bei
+// unverändertem Inhalt erhalten und ist sonst das aktuelle Datum.
+func (e *Editorial) PreviewArticle(ctx context.Context, actor int64, input api.ArticlePreviewInput) (api.PublishedArticle, error) {
+	var result api.PublishedArticle
+	lang, ok := ParseLang(string(input.Lang))
+	if !ok {
+		return result, invalid("Unbekannte Sprache.")
+	}
+	if lang == EN && input.En != nil {
+		if err := validateArticleText(*input.En); err != nil {
+			return result, invalid("Englische Fassung: %s", err)
+		}
+	} else if err := validateArticleText(input.De); err != nil {
+		return result, err
+	}
+	de, err := marshalArticleText(input.De)
+	if err != nil {
+		return result, err
+	}
+	var en sql.NullString
+	if input.En != nil {
+		value, err := marshalArticleText(*input.En)
+		if err != nil {
+			return result, err
+		}
+		en = sql.NullString{String: value, Valid: true}
+	}
+	updated := e.now().In(articleZone).Format(time.DateOnly)
+	author, checkAuthor := actor, true
+	if input.Id != nil {
+		current, err := e.q.GetEditorArticle(ctx, *input.Id)
+		if err != nil {
+			return result, articleError(err)
+		}
+		author, checkAuthor = current.AuthorID, false
+		if current.De == de && current.En == en {
+			updated = current.Updated
+		}
+	}
+	if input.AuthorId != nil && *input.AuthorId != author {
+		author, checkAuthor = *input.AuthorId, true
+	}
+	if checkAuthor {
+		eligible, err := canAuthor(ctx, e.q, author)
+		if err != nil {
+			return result, err
+		}
+		if !eligible {
+			return result, invalid("Bitte ein aktives Konto mit Redaktionsberechtigung wählen.")
+		}
+	}
+	profile, err := e.q.GetPublicAuthor(ctx, author)
+	if err != nil {
+		return result, err
+	}
+	return publishedArticle(de, en, lang, profile, updated)
 }
 
 // TopicArticle liefert den veröffentlichten Themenartikel einer Themenadresse (REQ-136-AC4).

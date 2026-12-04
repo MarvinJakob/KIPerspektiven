@@ -6,6 +6,7 @@ import { useAuthors, type AuthorOption } from '../api/posts';
 import type { components } from '../api/schema';
 import { ArticleEditor, type ArticleLayout } from '../components/ArticleEditor';
 import { Loading, Page } from '../components/Layout';
+import { hasContent, openPreview, previewDraft } from '../lib/articlePreview';
 import './Articles.css';
 
 type Article = components['schemas']['EditorArticle'];
@@ -71,7 +72,7 @@ function Editor({ article, me, authors }: { article?: Article; me: Me; authors: 
   const navigate = useNavigate();
   const content = language === 'de' ? de : en;
   const change = language === 'de' ? setDe : setEn;
-  const hasEnglish = Boolean(en.title.trim() || en.subtitle?.trim() || en.blocks.length);
+  const hasEnglish = hasContent(en);
   const status = article?.status ?? 'draft';
   const listLink = <Link to={directory}>Zur Übersicht</Link>;
 
@@ -123,6 +124,11 @@ function Editor({ article, me, authors }: { article?: Article; me: Me; authors: 
     } catch (err) { setError(err instanceof Error ? err.message : 'Löschen fehlgeschlagen.'); }
     finally { setBusy(false); }
   }
+  /** Ticket #141: zeigt den aktuellen Stand der gewählten Fassung in einem neuen Tab; gespeichert wird nichts. */
+  function preview() {
+    const opened = openPreview(previewDraft({ id: article?.id, de, en, authorId }), language);
+    setError(opened ? '' : 'Die Vorschau konnte nicht geöffnet werden. Bitte Pop-ups für diese Seite erlauben.');
+  }
   const submit = (e: FormEvent) => { e.preventDefault(); void save(status); };
   return <Page title={article ? 'Themenartikel bearbeiten' : 'Themenartikel anlegen'} actions={listLink}>
     <form className="article-editor" noValidate onSubmit={submit} onChange={() => setNotice('')}>
@@ -143,6 +149,7 @@ function Editor({ article, me, authors }: { article?: Article; me: Me; authors: 
           }}>
             {LAYOUTS.map(([value, name]) => <option key={value} value={value}>{name}</option>)}
           </select></label>
+          <button type="button" className="article-preview" title="Gewählte Sprachfassung in einem neuen Tab so ansehen, wie sie auf der Website erscheint" onClick={preview}>Vorschau</button>
         </div>
         {article?.topicSlug && <p className="article-address">Öffentliche Adresse: /{language}/themen/{article.topicSlug}</p>}
         <label htmlFor="article-title">Titel</label>

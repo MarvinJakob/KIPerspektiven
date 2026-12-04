@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"path"
 	"strconv"
 	"strings"
@@ -34,6 +35,7 @@ type Site struct {
 	svc     *service.Public
 	audit   *audit.Catalog
 	views   PageViewCounter // optional
+	preview Authenticator   // optional: Sitzungsprüfung für die Vorschau der Themenartikel (Ticket #141)
 	baseURL string
 	files   fs.FS
 	index   []byte
@@ -52,6 +54,13 @@ func New(svc *service.Public, catalog *audit.Catalog, views PageViewCounter, bas
 		index = []byte(fallbackIndex)
 	}
 	return &Site{svc: svc, audit: catalog, views: views, baseURL: strings.TrimRight(baseURL, "/"), files: files, index: index, log: log}
+}
+
+// WithPreview schaltet die Vorschauseite für Themenartikel frei (Ticket #141). accounts prüft die Sitzung;
+// ohne diese Prüfung gibt es die Seite nicht.
+func (s *Site) WithPreview(accounts Authenticator) *Site {
+	s.preview = accounts
+	return s
 }
 
 const fallbackIndex = `<!doctype html><html lang="de"><head><meta charset="utf-8"><!--app-head--><title>KI Perspektiven</title><!--/app-head--></head>
@@ -91,6 +100,11 @@ func (s *Site) page(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	if lang, ok := previewRoute(parts); ok && s.preview != nil {
+		s.previewPage(w, r, lang)
+		return
+	}
+
 	status, meta, err := s.resolve(r, parts)
 	if err != nil {
 		s.log.Error("seite aufbauen", "pfad", r.URL.Path, "fehler", err)
@@ -109,6 +123,50 @@ func (s *Site) page(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write(body)
 	}
 	s.countView(r, status)
+}
+
+// previewRoute erkennt die Vorschauseite für Themenartikel: /<sprache>/vorschau/themenartikel (Ticket #141).
+func previewRoute(parts []string) (service.Lang, bool) {
+	if len(parts) != 3 || parts[1] != "vorschau" || parts[2] != "themenartikel" {
+		return "", false
+	}
+	return service.ParseLang(parts[0])
+}
+
+// previewPage liefert die Vorschauseite nur an Konten mit Redaktionsberechtigung aus (REQ-141-AC5). Ohne
+// Sitzung führt der Aufruf zur Anmeldung und danach zurück zur Vorschau; ohne Berechtigung antwortet die Seite
+// mit 403. Den Entwurf selbst enthält die Seite nie: Er liegt im Browser-Tab des Redakteurs und wird über die
+// geschützte API dargestellt. Die Seite wird nicht indexiert, nicht zwischengespeichert und nicht als
+// Seitenaufruf gezählt.
+func (s *Site) previewPage(w http.ResponseWriter, r *http.Request, lang service.Lang) {
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("X-Robots-Tag", "noindex")
+	id, err := s.preview.Authenticate(r.Context(), sessionCookie(r))
+	if errors.Is(err, service.ErrUnauthenticated) {
+		target := "/" + string(lang) + "/vorschau/themenartikel"
+		http.Redirect(w, r, LoginPath+"?weiter="+url.QueryEscape(target), http.StatusSeeOther)
+		return
+	}
+	if err != nil {
+		s.log.Error("sitzung prüfen", "fehler", err)
+		http.Error(w, "Interner Fehler", http.StatusInternalServerError)
+		return
+	}
+	body, err := render(s.index, Meta{Lang: lang, Title: tabTitle("Vorschau"), SocialTitle: socialTitle("Vorschau"), OGType: "website", NoIndex: true})
+	if err != nil {
+		s.log.Error("meta-tags rendern", "fehler", err)
+		http.Error(w, "Interner Fehler", http.StatusInternalServerError)
+		return
+	}
+	status := http.StatusOK
+	if !id.Roles.CanEditPosts() {
+		status = http.StatusForbidden
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.WriteHeader(status)
+	if r.Method != http.MethodHead {
+		_, _ = w.Write(body)
+	}
 }
 
 // countView zählt eine ausgelieferte öffentliche Seite (Ticket #130, ADR 0010). Gezählt wird nur der Abruf,

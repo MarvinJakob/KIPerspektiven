@@ -1,0 +1,12 @@
+/* #141: Leiste über der Vorschau eines Themenartikels. Sie kennzeichnet die Ansicht und führt zurück zum Editor.
+   Umgekehrte Farben heben sie in hellem und dunklem Design vom Artikelkopf ab. */
+/* Wie der Artikelkopf gleicht die Leiste den Innenabstand von #main aus; ihr Abstand nach unten fängt dessen negativen Abstand auf. */
+.preview-bar { margin-block: -24px 24px; background: var(--text); color: var(--bg); }
+.preview-bar-inner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px; padding-block: 10px; }
+.preview-bar p { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; margin: 0; font-size: .9375rem; }
+.preview-bar strong { display: inline-flex; align-items: center; gap: 10px; font-size: 1rem; letter-spacing: .06em; text-transform: uppercase; }
+.preview-bar strong::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--brand); }
+.preview-bar .btn { min-height: 44px; padding: 8px 20px; }
+@media (max-width: 650px) {
+  .preview-bar .btn { width: 100%; }
+}

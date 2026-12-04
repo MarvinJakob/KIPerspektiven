@@ -170,6 +170,40 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '422':
           $ref: '#/components/responses/Unprocessable'
+  /api/admin/articles/preview:
+    post:
+      operationId: adminPreviewArticle
+      summary: Vorschau eines Themenartikels
+      description: |
+        Ticket #141: Liefert den übergebenen Bearbeitungsstand in der Form der öffentlichen Artikelseite, ohne
+        etwas zu speichern. Geprüft wird die angezeigte Sprachfassung mit den Regeln des Speicherns. Fehlt die
+        englische Fassung, kommt wie auf der Webseite die deutsche zurück.
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ArticlePreviewInput'
+      responses:
+        '200':
+          description: Vorschau eines Themenartikels
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublishedArticle'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
   /api/articles:
     get:
       operationId: listArticles
@@ -1594,6 +1628,24 @@ components:
       properties:
         status:
           $ref: '#/components/schemas/PostStatus'
+        authorId:
+          type: integer
+          format: int64
+        de:
+          $ref: '#/components/schemas/ArticleText'
+        en:
+          $ref: '#/components/schemas/ArticleText'
+    ArticlePreviewInput:
+      type: object
+      description: "Ticket #141: Bearbeitungsstand eines Themenartikels für die Vorschau"
+      required: [lang, de]
+      properties:
+        lang:
+          $ref: '#/components/schemas/Lang'
+        id:
+          type: integer
+          format: int64
+          description: Gespeicherter Artikel, zu dem der Bearbeitungsstand gehört; fehlt bei einem neuen Artikel
         authorId:
           type: integer
           format: int64

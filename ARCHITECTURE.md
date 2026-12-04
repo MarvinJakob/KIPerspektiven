@@ -35,6 +35,7 @@ Caddy terminiert HTTPS, setzt Sicherheitsheader und leitet Seiten- und API-Aufru
 |---|---|
 | `/de`, `/en` und ihre Unterseiten | Der Go-Server ermittelt Statuscode, Sprache und Metadaten für die erste HTML-Antwort. Danach übernimmt React die Navigation. Unveröffentlichte Beiträge liefern öffentlich `404` und fehlen in der Sitemap. [Seitenauflösung](app/backend/internal/web/site.go) · [Sitemap](app/backend/internal/web/sitemap.go) |
 | `/redaktion` und Unterseiten | Der Go-Server prüft beim direkten Seitenaufruf die zur Route passende Berechtigung. Die Anmeldung liegt unter `/redaktion/anmelden`. [Redaktionsrouten](app/backend/internal/web/editorial.go) |
+| `/de/vorschau/themenartikel`, `/en/vorschau/themenartikel` | Vorschau eines Themenartikels vor der Veröffentlichung (Ticket #141). Die Seite gehört zur öffentlichen Website, der Go-Server liefert sie aber nur an Konten mit Redaktionsberechtigung aus: ohne Sitzung Weiterleitung zur Anmeldung, sonst `403`. Sie wird nicht indexiert, nicht zwischengespeichert und nicht als Seitenaufruf gezählt. Der Entwurf liegt nur im Browser-Tab des Redakteurs; `POST /api/admin/articles/preview` stellt ihn dar, ohne zu speichern. [Seitenauflösung](app/backend/internal/web/site.go) · [Vorschauseite](app/frontend/src/pages/ArticlePreview.tsx) |
 | `/api/*` | Die Go-API bedient beide Frontends auf derselben Herkunft. Öffentliche, sitzungsbezogene und redaktionelle Endpunkte sind im API-Vertrag beschrieben. [OpenAPI](app/api/openapi.yaml) |
 
 ## 4 Sitzungen und Berechtigungen
