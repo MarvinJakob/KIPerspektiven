@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { usePageViews, useReadinessResults, type Period, type ReadinessResultPage } from '../api/statistics';
 import { Loading, Page } from '../components/Layout';
 import { PageViewsChart } from '../components/PageViewsChart';
+import { averageVisitorsPerDay, formatVisitorAverage } from '../lib/visitorAverage';
 
 const PERIODS: { value: Period; label: string; text: string }[] = [
   { value: '7d', label: 'Letzte 7 Tage', text: 'in den letzten 7 Tagen' },
@@ -75,13 +76,22 @@ function LoadError({ what, onRetry }: { what: string; onRetry: () => void }) {
   );
 }
 
-function Stat({ label, value, context }: { label: string; value: number | null; context: string }) {
+const formatCount = (value: number | null) => (value === null ? 'Nicht verfügbar' : numberFormat.format(value));
+
+interface StatProps {
+  label: string;
+  value: number | null;
+  context: string;
+  format?: (value: number | null) => string;
+}
+
+function Stat({ label, value, context, format = formatCount }: StatProps) {
   return (
     <dl className="stat">
       <dt>{label}</dt>
       <dd>
         <span className={value === null ? 'stat-unavailable' : 'stat-value'}>
-          {value === null ? 'Nicht verfügbar' : numberFormat.format(value)}
+          {format(value)}
         </span> <span className="stat-context">{context}</span>
       </dd>
     </dl>
@@ -110,12 +120,23 @@ function PageViews({ period, periodText }: { period: Period; periodText: string 
           <div className="stats-totals">
             <Stat label="Absolute Anzahl" value={data.total} context={periodText} />
             <Stat label="Bereinigte Anzahl" value={data.uniqueTotal} context={periodText} />
+            <Stat
+              label="Durchschnittliche Besucher pro Tag"
+              value={averageVisitorsPerDay(data.days)}
+              context={periodText}
+              format={formatVisitorAverage}
+            />
           </div>
           <p className="stats-hint">
             Bereinigt zählt jede IP-Adresse im gewählten Zeitraum einmal, in der Grafik je Kalendertag einmal.
             Die genauen Tageswerte zeigt die Grafik für den gewählten Tag.
             Die bereinigte Gesamtsumme ist keine Summe der Tageswerte. Mehrere Personen können dieselbe IP nutzen,
             eine Person kann verschiedene IPs nutzen.
+          </p>
+          <p className="stats-hint">
+            Der Tagesdurchschnitt teilt die Summe der bereinigten Tageswerte durch die Kalendertage des Zeitraums, auch
+            Tage ohne Besucher. Als Besucher zählen unterschiedliche IP-Adressen je Kalendertag: Dieselbe IP-Adresse
+            zählt an jedem Tag mit Aufruf einmal.
           </p>
           {data.uniqueTotal === null && (
             <p className="stats-hint" role="note">

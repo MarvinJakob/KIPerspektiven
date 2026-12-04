@@ -76,6 +76,7 @@ Gekürzte Specs (Tests vorher → nachher):
 | Themenartikel „Vibe Coding“ | `18-vibe-coding` (3): Inhalt DE/EN, Sprunglinks, Grafik | `ArticleByline`, `articleMeta` |
 | Themenartikel „Softwareentwicklung“ | `19-softwareentwicklung` (2): Inhalt mit Autor, Stand und Lesezeit, Grafiken | `ArticleByline`, `articleMeta` |
 | Redaktionelle Themenartikel | `67-themenartikel` (3): Inhalt und Status öffentlich, Zugriffsschutz, Editor | `ArticleBlocks`, Go `TestArticleValidation` |
+| Vorschau für Themenartikel | `141-themenartikel-vorschau` (6): Vorschau mit ungespeichertem Stand, Gleichheit mit der veröffentlichten Seite auf Desktop und mobil, Sprachfassung, Rückkehr zum Editor, Zugriffsschutz, Hinweise bei leerer Fassung und Ladefehler. Breiten, Ladefehler und Tastatur sind hier eigene Kriterien (REQ-141-AC2, AC4, AC6). | `articlePreview` (beide Frontends), `ArticlePreview`, `toc`, Go `TestREQ141…` |
 | News: Übersicht, Beitrag, Nachladen | `20-blog` (4), `75-blog-nachladen` (1), `76-news` (3) | `Blog`, `i18n/news`, `PostAuthor`, Go `TestREQ75…`, `TestNewsOverviewTitle` |
 | Mobiles Inhaltsverzeichnis | `98-mobiles-inhaltsverzeichnis` (3): Abschnitte, Markierung, Sprung | `toc`, `MobileToc` |
 | Profil | `17-profil` (2): Inhalt DE/EN, Einstiege und Kontaktziele | – |
@@ -97,7 +98,7 @@ Gekürzte Specs (Tests vorher → nachher):
 | Beiträge schreiben, veröffentlichen, zurücknehmen, Titelbild | `21-redaktion-beitraege` (6) | `PostParts` |
 | Veröffentlichung auf die Minute planen | `84-minuten` (1): Termin im Editor | Go `TestREQ84…` |
 | Benutzer, Rollen, Autorenprofil | `28-benutzer` (4), `64-rollen-profile` (5), `06-passwort-maskieren` (1) | `permissions`, Go `TestREQ64…` |
-| Statistik mit Tageswerten | `26-statistik` (3), `65-tageswerte-grafik` (2) | `chartDays`, `PageViewsChart`, Go `TestREQ26…` |
+| Statistik mit Tageswerten und Tagesdurchschnitt der Besucher | `26-statistik` (3), `65-tageswerte-grafik` (2), `140-tagesdurchschnitt` (2): Durchschnitt je Zeitraum mit Datenlücke und schmalem Bildschirm, „Gesamt“ gegen das Backend | `chartDays`, `PageViewsChart`, `visitorAverage`, `Statistics`, Go `TestREQ26…` |
 | Nachrichten löschen und Löschfristen | `90-nachrichten-loeschen` (3) | Go `TestREQ90…` |
 | LinkedIn: verbinden und Beiträge teilen | `85-linkedin` (3): Rechte, Verbindung, Teilen | `lib/linkedin`, Go `TestREQ85…` |
 
