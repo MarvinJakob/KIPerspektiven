@@ -187,14 +187,14 @@ const Outline = Node.create({
   },
 });
 
-/** Bild mit Alternativtext und Bildunterschrift direkt am Bild (REQ-136-AC10). */
+/** Bild mit Alternativtext, Bildunterschrift (REQ-136-AC10) und Größe (REQ-155-AC5) direkt am Bild. */
 const Image = Node.create({
   name: 'image',
   group: 'block',
   atom: true,
   selectable: true,
   addAttributes() {
-    return { src: { default: '' }, alt: { default: '' }, caption: { default: '' }, width: { default: null }, height: { default: null }, anchor: { default: null } };
+    return { src: { default: '' }, alt: { default: '' }, caption: { default: '' }, width: { default: null }, height: { default: null }, size: { default: null }, anchor: { default: null } };
   },
   parseHTML() {
     return [{ tag: 'figure[data-kind="image"]' }];
@@ -227,6 +227,17 @@ const Image = Node.create({
       };
       const alt = field('Alternativtext', 'alt', 'Beschreibt das Bild für Menschen, die es nicht sehen');
       const caption = field('Bildunterschrift', 'caption', 'Optional, erscheint unter dem Bild');
+      // Größe (#155): ohne Angabe füllt das Bild die Breite, „Klein“ begrenzt es auf 360 Pixel Höhe.
+      const sizeLabel = document.createElement('label');
+      sizeLabel.append('Größe');
+      const size = document.createElement('select');
+      size.append(new Option('Volle Breite', ''), new Option('Klein', 'small'));
+      size.addEventListener('change', () => {
+        const pos = getPos();
+        if (typeof pos === 'number') editor.view.dispatch(editor.state.tr.setNodeAttribute(pos, 'size', size.value || null));
+      });
+      sizeLabel.append(size);
+      fields.append(sizeLabel);
       dom.append(img, fields);
       const sync = (next: ProseNode) => {
         current = next;
@@ -234,6 +245,9 @@ const Image = Node.create({
         img.alt = next.attrs.alt ?? '';
         if (alt.value !== (next.attrs.alt ?? '')) alt.value = next.attrs.alt ?? '';
         if (caption.value !== (next.attrs.caption ?? '')) caption.value = next.attrs.caption ?? '';
+        size.value = next.attrs.size ?? '';
+        if (next.attrs.size) dom.dataset.size = next.attrs.size;
+        else delete dom.dataset.size;
         alt.setAttribute('aria-invalid', String(!String(next.attrs.alt ?? '').trim()));
       };
       sync(node);
@@ -244,7 +258,7 @@ const Image = Node.create({
           sync(next);
           return true;
         },
-        stopEvent: (event) => event.target instanceof HTMLInputElement,
+        stopEvent: (event) => event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement,
         ignoreMutation: () => true,
       };
     };

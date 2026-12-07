@@ -1001,6 +1001,11 @@ export interface components {
             anchor?: string;
             width?: number;
             height?: number;
+            /**
+             * @description Ticket #155: Größe einer Grafik. Ohne Angabe füllt sie die Breite; small begrenzt sie auf 360 Pixel Höhe.
+             * @enum {string}
+             */
+            size?: "small";
             /** @description Formatierungsbereiche in text (Ticket #136) */
             spans?: components["schemas"]["ArticleSpan"][];
             /** @description Inhalt eines nummerierten Abschnitts oder einer Fazit-Box (Ticket #136) */

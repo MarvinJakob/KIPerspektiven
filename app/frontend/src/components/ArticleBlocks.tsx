@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from 'react';
+import { useId, type CSSProperties, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import type { components } from '../api/schema';
 import { safeHref } from '../lib/articleText';
@@ -93,12 +93,17 @@ function ContentBlock({ block, ctx }: { block: Block; ctx: Context }) {
     case 'h2': return <h3 id={block.anchor}>{block.text}</h3>;
     case 'h3': return <h4 id={block.anchor}>{block.text}</h4>;
     case 'info': return <aside className="article-info"><Rich text={block.text} spans={block.spans} /></aside>;
-    case 'image': return (
-      <figure className={ctx.framed ? 'article-figure' : undefined}>
-        <img src={block.src} alt={block.alt} width={block.width} height={block.height} loading="lazy" />
-        {block.caption && <figcaption>{block.caption}</figcaption>}
-      </figure>
-    );
+    case 'image': {
+      // #155: Eine kleine Grafik kennt ihr Seitenverhältnis; Article.css begrenzt damit ihre Höhe.
+      const small = block.size === 'small';
+      const ratio = small && block.width && block.height ? ({ '--figure-ratio': `${block.width} / ${block.height}` } as CSSProperties) : undefined;
+      return (
+        <figure className={ctx.framed ? 'article-figure' : undefined} data-size={small ? 'small' : undefined} style={ratio}>
+          <img src={block.src} alt={block.alt} width={block.width} height={block.height} loading="lazy" />
+          {block.caption && <figcaption>{block.caption}</figcaption>}
+        </figure>
+      );
+    }
     case 'quote': return (
       <figure className="article-quotation">
         <blockquote><Rich text={block.text} spans={block.spans} /></blockquote>
