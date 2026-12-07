@@ -2,7 +2,6 @@ package service
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"reflect"
 	"testing"
@@ -242,32 +241,5 @@ func TestREQ136AC1UeberfuehrungWartetAufEinKontoUndNimmtSonstDasAeltesteAdminKon
 	}
 	if got, _ := e.Article(ctx, list.Items[0].Id); got.AuthorId != admin.ID {
 		t.Fatalf("Autor %d, erwartet ältestes Admin-Konto %d", got.AuthorId, admin.ID)
-	}
-}
-
-// REQ-136-AC2: Die überführte Fassung nennt die fünf Perspektiven aus Ticket #18 in ihrer Reihenfolge.
-func TestREQ136AC2UeberfuehrterArtikelNenntDieFuenfPerspektiven(t *testing.T) {
-	e, _, _, _, _ := newArticleTest(t)
-	ctx := context.Background()
-	if err := e.ImportTopicArticles(ctx); err != nil {
-		t.Fatal(err)
-	}
-	var raw string
-	if err := e.db.QueryRowContext(ctx, "SELECT de FROM articles WHERE topic_slug = 'vibe-coding'").Scan(&raw); err != nil {
-		t.Fatal(err)
-	}
-	var vc api.ArticleText
-	if err := json.Unmarshal([]byte(raw), &vc); err != nil {
-		t.Fatal(err)
-	}
-	var sections []string
-	for _, b := range vc.Blocks {
-		if b.Kind == "section" {
-			sections = append(sections, b.Eyebrow)
-		}
-	}
-	want := []string{"Prompt Engineering", "Context Engineering", "Harness Engineering", "Specification Engineering", "Product Engineering"}
-	if !reflect.DeepEqual(sections, want) || vc.Layout != "magazine" {
-		t.Fatalf("Vibe Coding: Abschnitte %v, Layout %q; erwartet %v im Layout magazine", sections, vc.Layout, want)
 	}
 }

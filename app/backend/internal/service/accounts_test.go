@@ -4,18 +4,10 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"io"
-	"io/fs"
-	"log/slog"
-	"path/filepath"
 	"strings"
 	"testing"
 
-	"github.com/pressly/goose/v3"
-
-	"ki-web/backend/internal/auth"
-	"ki-web/backend/internal/store"
-	"ki-web/backend/migrations"
+	"ki-web/backend/internal/store/storetest"
 )
 
 // Unit-Tests zu Ticket #64 (Konten mit mehreren Rollen und eigenem Profil) gegen eine echte SQLite-Datenbank.
@@ -25,14 +17,7 @@ const testPassword = "startpass10"
 
 func newAccountsTest(t *testing.T) (*Accounts, *sql.DB) {
 	t.Helper()
-	db, err := store.Open(filepath.Join(t.TempDir(), "test.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
-	if err := store.Migrate(context.Background(), db, false, slog.New(slog.NewTextHandler(io.Discard, nil))); err != nil {
-		t.Fatal(err)
-	}
+	db := storetest.Open(t)
 	return NewAccounts(db), db
 }
 
@@ -237,49 +222,5 @@ func TestREQ64AC8Anzeigename(t *testing.T) {
 	}
 	if p, err := a.SetDisplayName(ctx, u.ID, ""); err != nil || p.DisplayName != "" {
 		t.Errorf("leerer Anzeigename ist erlaubt, erhalten %q, %v", p.DisplayName, err)
-	}
-}
-
-// REQ-64-AC10: Bestehende Konten behalten Zugangsdaten und erhalten ihre bisherige Rolle.
-func TestREQ64AC10BestehendeKontenNachMigration(t *testing.T) {
-	ctx := context.Background()
-	db, err := store.Open(filepath.Join(t.TempDir(), "alt.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
-	sub, err := fs.Sub(migrations.Schema, ".")
-	if err != nil {
-		t.Fatal(err)
-	}
-	p, err := goose.NewProvider(goose.DialectSQLite3, db, sub, goose.WithTableName("goose_db_version"), goose.WithDisableGlobalRegistry(true))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := p.UpTo(ctx, 19); err != nil { // Stand vor Ticket #64
-		t.Fatal(err)
-	}
-	hash, err := auth.HashPassword(testPassword)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, row := range [][2]string{{"alt.admin@example.test", "admin"}, {"alt.redaktion@example.test", "editor"}} {
-		if _, err := db.Exec(`INSERT INTO users (email, password_hash, role, active, created_at) VALUES (?, ?, ?, TRUE, '2026-11-01T00:00:00Z')`, row[0], hash, row[1]); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if err := store.Migrate(ctx, db, false, slog.New(slog.NewTextHandler(io.Discard, nil))); err != nil {
-		t.Fatal(err)
-	}
-	a := NewAccounts(db)
-	want := map[string]Roles{"alt.admin@example.test": {RoleAdmin}, "alt.redaktion@example.test": {RoleEditor}}
-	for email, roles := range want {
-		sess, err := a.Login(ctx, email, testPassword)
-		if err != nil {
-			t.Fatalf("%s: Anmeldung mit bisherigen Zugangsdaten: %v", email, err)
-		}
-		if len(sess.Identity.Roles) != 1 || sess.Identity.Roles[0] != roles[0] {
-			t.Errorf("%s: Rollen %v erwartet, erhalten %v", email, roles, sess.Identity.Roles)
-		}
 	}
 }

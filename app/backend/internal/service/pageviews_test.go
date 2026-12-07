@@ -2,13 +2,10 @@ package service
 
 import (
 	"context"
-	"io"
-	"log/slog"
-	"path/filepath"
 	"testing"
 	"time"
 
-	"ki-web/backend/internal/store"
+	"ki-web/backend/internal/store/storetest"
 )
 
 // Unit-Tests zu REQ-26-AC4 (Ticket #26): IP-bereinigte Seitenaufrufe über mehrere Kalendertage.
@@ -17,14 +14,7 @@ import (
 func newPageViewTestService(t *testing.T) (*Statistics, *time.Time) {
 	t.Helper()
 	ctx := context.Background()
-	db, err := store.Open(filepath.Join(t.TempDir(), "test.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
-	if err := store.Migrate(ctx, db, false, slog.New(slog.NewTextHandler(io.Discard, nil))); err != nil {
-		t.Fatal(err)
-	}
+	db := storetest.Open(t)
 	s := NewStatistics(db, nil, 0)
 	clock := new(time.Time)
 	s.now = func() time.Time { return *clock }

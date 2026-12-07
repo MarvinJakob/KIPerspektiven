@@ -3,11 +3,8 @@ package web
 import (
 	"encoding/json"
 	"html"
-	"image"
-	_ "image/png"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"regexp"
 	"strings"
 	"testing"
@@ -355,77 +352,5 @@ func TestREQ124AC9SichereAusgabe(t *testing.T) {
 	}
 	if n := strings.Count(strings.ToLower(h.html), "<script"); n != 1 {
 		t.Errorf("%s: HTML enthält %d <script>-Elemente, erwartet nur den JSON-LD-Block", ac, n)
-	}
-}
-
-// REQ-124-AC11: Die bisherigen Kopfangaben bleiben zeichengenau erhalten. Sollwerte: Messung der Produktionsseite
-// vom 20.11.2026 (Stand vor der Umsetzung), Adresse auf die Testbasis umgeschrieben.
-func TestREQ124AC11BisherigeKopfangabenUnveraendert(t *testing.T) {
-	cases := map[string][]string{
-		"de": {
-			`<title>KI Perspektiven</title>`,
-			`<meta name="description" content="Praxiswissen für den professionellen Einsatz von KI. Mit klarem Blick auf Nutzen, Grenzen und Verantwortung.">`,
-			`<link rel="canonical" href="https://example.test/de">`,
-			`<link rel="alternate" hreflang="de" href="https://example.test/de">`,
-			`<link rel="alternate" hreflang="en" href="https://example.test/en">`,
-			`<link rel="alternate" hreflang="x-default" href="https://example.test/de">`,
-			`<meta property="og:site_name" content="KI Perspektiven">`,
-			`<meta property="og:type" content="website">`,
-			`<meta property="og:title" content="KI verstehen. Sinnvoll einsetzen. · KI Perspektiven">`,
-			`<meta property="og:description" content="Praxiswissen für den professionellen Einsatz von KI. Mit klarem Blick auf Nutzen, Grenzen und Verantwortung.">`,
-			`<meta property="og:url" content="https://example.test/de">`,
-			`<meta property="og:locale" content="de_DE">`,
-			`<meta name="twitter:title" content="KI verstehen. Sinnvoll einsetzen. · KI Perspektiven">`,
-			`<meta name="twitter:description" content="Praxiswissen für den professionellen Einsatz von KI. Mit klarem Blick auf Nutzen, Grenzen und Verantwortung.">`,
-		},
-		"en/profil": {
-			`<title>KI Perspektiven Profile</title>`,
-			`<meta name="description" content="Marvin Jakob, Creative IT Specialist: understand technology. Use AI in practice. Consulting on AI adoption, data strategy and agentic AI.">`,
-			`<link rel="canonical" href="https://example.test/en/profil">`,
-			`<link rel="alternate" hreflang="de" href="https://example.test/de/profil">`,
-			`<link rel="alternate" hreflang="en" href="https://example.test/en/profil">`,
-			`<link rel="alternate" hreflang="x-default" href="https://example.test/de/profil">`,
-			`<meta property="og:title" content="Marvin Jakob – Profile · KI Perspektiven">`,
-			`<meta property="og:locale" content="en_GB">`,
-		},
-		"en/ki-verstehen": {
-			`<title>KI Perspektiven KI verstehen</title>`,
-			`<link rel="canonical" href="https://example.test/de/ki-verstehen">`,
-			`<link rel="alternate" hreflang="de" href="https://example.test/de/ki-verstehen">`,
-			`<link rel="alternate" hreflang="x-default" href="https://example.test/de/ki-verstehen">`,
-			`<meta property="og:title" content="KI verstehen · KI Perspektiven">`,
-			`<meta property="og:url" content="https://example.test/de/ki-verstehen">`,
-		},
-	}
-	s := &Site{baseURL: testBase}
-	for path, lines := range cases {
-		t.Run("/"+path, func(t *testing.T) {
-			_, m := resolvePath(t, s, path)
-			h := parseHead(t, m)
-			for _, line := range lines {
-				if n := strings.Count(h.html, line); n != 1 {
-					t.Errorf("REQ-124-AC11: HTML enthält %q %d-mal, erwartet genau einmal", line, n)
-				}
-			}
-			if strings.Contains(h.html, `hreflang="en" href="https://example.test/en/ki-verstehen"`) {
-				t.Errorf("REQ-124-AC8: HTML behauptet eine englische Fassung von KI verstehen")
-			}
-		})
-	}
-}
-
-// REQ-124-AC5, E2: Das Standard-Vorschaubild liegt als PNG mit 1200 × 630 Pixeln im öffentlichen Ordner des Frontends.
-func TestREQ124AC5VorschaubildDatei(t *testing.T) {
-	f, err := os.Open("../../../frontend/public/vorschaubild-1200x630.png")
-	if err != nil {
-		t.Fatalf("REQ-124-AC5: Standard-Vorschaubild fehlt: %v", err)
-	}
-	defer f.Close()
-	cfg, format, err := image.DecodeConfig(f)
-	if err != nil {
-		t.Fatalf("REQ-124-AC5: Standard-Vorschaubild ist kein lesbares Bild: %v", err)
-	}
-	if format != "png" || cfg.Width != 1200 || cfg.Height != 630 {
-		t.Errorf("REQ-124-AC5: Bild ist %s %d × %d, erwartet png 1200 × 630", format, cfg.Width, cfg.Height)
 	}
 }

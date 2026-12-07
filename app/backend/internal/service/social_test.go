@@ -5,16 +5,13 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"io"
-	"log/slog"
-	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	"ki-web/backend/internal/linkedin"
-	"ki-web/backend/internal/store"
+	"ki-web/backend/internal/store/storetest"
 )
 
 // Unit-Tests zu Ticket #85 (Beiträge automatisch auf LinkedIn teilen) gegen eine echte SQLite-Datenbank und ein
@@ -69,14 +66,7 @@ type socialTest struct {
 
 func newSocialTest(t *testing.T) *socialTest {
 	t.Helper()
-	db, err := store.Open(filepath.Join(t.TempDir(), "test.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
-	if err := store.Migrate(context.Background(), db, false, slog.New(slog.NewTextHandler(io.Discard, nil))); err != nil {
-		t.Fatal(err)
-	}
+	db := storetest.Open(t)
 	st := &socialTest{t: t, ctx: context.Background(), db: db, li: &fakeLinkedIn{configured: true},
 		clock: time.Date(2026, 11, 18, 10, 0, 0, 0, time.UTC)}
 	now := func() time.Time { return st.clock }
