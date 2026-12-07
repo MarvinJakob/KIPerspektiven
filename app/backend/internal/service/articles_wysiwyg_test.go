@@ -154,8 +154,9 @@ func TestREQ136AC1UeberfuehrungLegtBeideArtikelGenauEinmalAn(t *testing.T) {
 		t.Fatalf("Überführung: %v", err)
 	}
 	list, err := e.Articles(ctx)
-	if err != nil || len(list.Items) != 2 {
-		t.Fatalf("erwartet zwei Artikel in der Redaktion, erhalten %+v (Fehler %v)", list.Items, err)
+	// Seit #147 legt die Anlage zusätzlich den Entwurf „Fidelity Tests“ ohne Themenadresse an (TestREQ147…).
+	if err != nil || len(list.Items) != 3 {
+		t.Fatalf("erwartet zwei überführte Artikel und den Entwurf aus #147 in der Redaktion, erhalten %+v (Fehler %v)", list.Items, err)
 	}
 	want := map[string]struct{ de, en string }{
 		"vibe-coding":         {"Vibe Coding", "Vibe Coding"},
@@ -166,6 +167,9 @@ func TestREQ136AC1UeberfuehrungLegtBeideArtikelGenauEinmalAn(t *testing.T) {
 		a, err := e.Article(ctx, item.Id)
 		if err != nil {
 			t.Fatal(err)
+		}
+		if a.TopicSlug == "" {
+			continue
 		}
 		w, ok := want[a.TopicSlug]
 		if !ok || a.De.Title != w.de || a.En == nil || a.En.Title != w.en {
@@ -197,8 +201,8 @@ func TestREQ136AC1UeberfuehrungLegtBeideArtikelGenauEinmalAn(t *testing.T) {
 	if err := e.ImportTopicArticles(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if list, _ := e.Articles(ctx); len(list.Items) != 1 {
-		t.Fatalf("REQ-136-AC1: nach Löschen und erneutem Start erwartet ein Artikel, erhalten %d", len(list.Items))
+	if list, _ := e.Articles(ctx); len(list.Items) != 2 {
+		t.Fatalf("REQ-136-AC1: nach Löschen und erneutem Start erwartet „KI in der Softwareentwicklung“ und den Entwurf aus #147, erhalten %d", len(list.Items))
 	}
 	if _, err := pub.TopicArticle(ctx, "vibe-coding", DE); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("gelöschter Artikel muss an der Themenadresse fehlen, erhalten %v", err)
@@ -233,8 +237,8 @@ func TestREQ136AC1UeberfuehrungWartetAufEinKontoUndNimmtSonstDasAeltesteAdminKon
 		t.Fatal(err)
 	}
 	list, _ := e.Articles(ctx)
-	if len(list.Items) != 2 {
-		t.Fatalf("nach Anlage eines Kontos erwartet zwei Artikel, erhalten %d", len(list.Items))
+	if len(list.Items) != 3 {
+		t.Fatalf("nach Anlage eines Kontos erwartet drei Artikel, erhalten %d", len(list.Items))
 	}
 	if got, _ := e.Article(ctx, list.Items[0].Id); got.AuthorId != admin.ID {
 		t.Fatalf("Autor %d, erwartet ältestes Admin-Konto %d", got.AuthorId, admin.ID)

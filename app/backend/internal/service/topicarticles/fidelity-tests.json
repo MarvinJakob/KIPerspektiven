@@ -1,0 +1,246 @@
+{
+  "de": {
+    "title": "Fidelity Tests",
+    "subtitle": "Hält sich die KI eigentlich an das, was wir bestellt haben?",
+    "layout": "wide",
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "Beginnen wir mit der heißen Aussage, die in manchen Entwicklungsteams die Kaffeepause verlängert: \"Eine KI programmiert inzwischen besser als die meisten Menschen.\" Sie kennt mehr Bibliotheken, als wir jemals installieren werden, schreibt schneller, als wir lesen können, und liefert auch am Freitag um 16:45 Uhr noch ordentlich eingerückten Code. Nur arbeitet sie völlig anders als wir. Und wer anders arbeitet, macht auch andere Fehler.",
+        "spans": [
+          {
+            "start": 98,
+            "end": 164,
+            "italic": true
+          }
+        ]
+      },
+      {
+        "kind": "paragraph",
+        "text": "Menschen vertippen sich, vergessen eine Klammer oder kopieren den falschen Block. Solche Fehler sehen wenigstens aus wie Fehler. KI-Code dagegen ist aufgeräumt, freundlich kommentiert und tritt mit der Gelassenheit eines Menschen auf, der noch nie eine Rückfrage vom Fachbereich bekommen hat. Seine Schwächen sitzen an Stellen, an denen wir bei so viel Ordnung gar nicht suchen. Deshalb ändert sich die Perspektive, aus der wir testen."
+      },
+      {
+        "kind": "paragraph",
+        "text": "Strengere Regeln braucht es dafür keine. Bei gleichem Risiko gilt für KI-Code derselbe Maßstab wie für Code von Menschen. Einer doppelt ausgeführten Überweisung ist es herzlich egal, wer die verantwortliche Zeile geschrieben hat. Es bleibt bei dem alten Satz: \"Gute Qualität ist, wenn du deine Risiken im Griff hast.\" Unpraktischerweise hat bisher kein Projekt genug Zeit gehabt, jede Eventualität abzusichern. Wir müssen uns auf einige wenige Qualitätsmerkmale konzentrieren. Also lohnt es sich, genau hinzusehen, wo eine KI typischerweise danebengreift.",
+        "spans": [
+          {
+            "start": 260,
+            "end": 317,
+            "italic": true
+          }
+        ]
+      },
+      {
+        "kind": "example",
+        "label": "Vier Arten, sehr überzeugend falsch zu liegen",
+        "text": "Nehmen wir einen Onlineshop und eine Anforderung, wie sie in jedem Backlog stehen könnte: „Kunden sollen ihre Bestellung stornieren können.“ Ein Satz, der direkt viele Fragen aufwirft. Die erste beantwortet die KI gleich selbst. Sie legt Anforderungen aus und trifft Annahmen, wo etwas unklar oder gar nicht spezifiziert ist. Darf man stornieren, wenn das Paket schon im Lieferwagen liegt? Die Anforderung schweigt dazu, also entscheidet die KI großzügig: selbstverständlich. ;)\n\nDann sind da die Randfälle, die von der KI gerne mal übersehen werden. Der Standardablauf funktioniert tadellos, bis jemand eine leere Bestellung storniert, bis ein alter Datensatz von 2019 auftaucht, dessen Format niemand mehr erklären möchte, oder bis ein ungeduldiger Kunde zweimal auf „Stornieren“ klickt und sein Geld zweimal zurückbekommt. Das ist Kundenbindung, wenn auch eine teure.\n\nDie dritte Art betrifft Schnittstellen. Der Code ruft den Zahlungsdienst mit einem Parameter auf, den es wirklich gibt, allerdings erst in einer Bibliotheksversion, die bei uns noch nicht installiert ist. Die KI hat die Dokumentation gründlich gelesen, nur eben die von übermorgen.\n\nUnd schließlich die halbe Änderung: Die Oberfläche blendet den Stornieren-Knopf nach dem Versand pflichtbewusst aus. Die API nimmt die Stornierung weiterhin entgegen, von jedem, der ihre Adresse kennt.\n\nAlle vier Fälle haben etwas gemeinsam. Der Code tut etwas Plausibles. Er tut nur etwas anderes als das, was wir gemeint haben."
+      },
+      {
+        "kind": "h1",
+        "text": "Erst die Anforderung, dann der Code",
+        "anchor": "anforderung-vor-code"
+      },
+      {
+        "kind": "paragraph",
+        "text": "Je mehr Entwicklungsaufgaben wir automatisieren und der KI überlassen, desto mehr zahlt sich ein unspektakuläres Vorgehen aus: Wir leiten das erwartete Verhalten aus den Akzeptanzkriterien ab und halten es fest, bevor die erste Zeile Code entsteht. Die Tests dazu darf die KI gerne selbst schreiben. Es gibt nur einen Haken. Leitet sie Code und Tests aus derselben falschen Annahme ab, sind beide zusammen grün. Das ist ungefähr so aussagekräftig wie ein Schüler, der seine Klassenarbeit selbst korrigiert und sich über die glatte Eins freut. Deshalb kommt das Soll aus der Anforderung, und es steht fest, bevor die Lösung existiert, die es prüfen soll."
+      },
+      {
+        "kind": "paragraph",
+        "text": "Wer schon einmal mit Softwaretests zu tun hatte, kennt die Testpyramide."
+      },
+      {
+        "kind": "image",
+        "src": "/artikelbild-test-pyramid-de.png",
+        "alt": "Testpyramide mit drei Ebenen: unten Feature (Unit Tests), in der Mitte Integration und System, an der Spitze Acceptance.",
+        "width": 1600,
+        "height": 1200
+      },
+      {
+        "kind": "paragraph",
+        "text": "Ganz unten liegt das breite Fundament aus Unit Tests, die einzelne Funktionen prüfen. Darüber folgen Integrations- und Systemtests, die sich ansehen, ob die Features der Software im Zusammenspiel funktionieren. An der Spitze steht der Abnahmetest: Der Nutzer prüft, ob die Umsetzung seinen Erwartungen entspricht."
+      },
+      {
+        "kind": "paragraph",
+        "text": "Die technischen Ebenen dieser Pyramide übernimmt immer häufiger die KI. Tests schreiben, ausführen, Fehler beheben und wieder von vorn: Fleißiger macht das niemand, klagloser auch nicht. Damit verschiebt sich die Frage, die uns beschäftigt. Ob der Code läuft, kann die KI recht gut selbst klären. Wir wollen sicherstellen, dass sie sich an unsere Anweisungen hält und dass sich das System entlang der Route entwickelt, die wir in den Anforderungen beschrieben haben."
+      },
+      {
+        "kind": "h1",
+        "text": "Leitplanken für die Route",
+        "anchor": "leitplanken"
+      },
+      {
+        "kind": "paragraph",
+        "text": "Stellen wir uns die Entwicklung als Strecke vor, auf der es Feature um Feature vorangeht. Ein Agent fährt diese Strecke sehr zügig. Er fährt auch dann sehr zügig weiter, wenn er vor drei Kilometern falsch abgebogen ist."
+      },
+      {
+        "kind": "image",
+        "src": "/artikelbild-fidelity-guardrails-de.png",
+        "alt": "Die Entwicklung der Features verläuft als Pfeil nach rechts oben, links und rechts davon begrenzen Fidelity Guardrails die Route.",
+        "width": 1498,
+        "height": 1050
+      },
+      {
+        "kind": "paragraph",
+        "text": "Dafür gibt es Fidelity Tests, auf Deutsch etwa Treue-Tests."
+      },
+      {
+        "kind": "example",
+        "text": "Das Wort kennen manche noch von der Stereoanlage: High Fidelity, die Klangtreue. Die Anlage soll wiedergeben, was aufgenommen wurde, und möglichst keine eigene Interpretation von Beethoven beisteuern. Dasselbe erwarten wir von den Agenten, die unseren Code schreiben."
+      },
+      {
+        "kind": "paragraph",
+        "text": "Fidelity Tests überprüfen, ob sie die vorgegebene Richtung eingehalten haben. Sie stehen wie Leitplanken links und rechts der Route und melden sich, sobald die Umsetzung von den Anforderungen wegdriftet."
+      },
+      {
+        "kind": "paragraph",
+        "text": "Die eigentliche Arbeit steckt dabei in der Analyse, lange vor dem ersten Testlauf. Tut unsere Software etwas, wovon wir einen Mehrwert haben? Und woran würden wir das erkennen? Wer diese beiden Fragen für eine Anforderung nicht beantworten kann, hat noch kein Testproblem. Er hat eine Anforderung, die noch nicht fertig ist."
+      },
+      {
+        "kind": "h1",
+        "text": "KI Test Pyramide²",
+        "anchor": "test-pyramide"
+      },
+      {
+        "kind": "paragraph",
+        "text": "Wenn die KI die technische Fleißarbeit erledigt, verändert sich auch das Bild vom Testen."
+      },
+      {
+        "kind": "image",
+        "src": "/artikelbild-fidelity-diamond-de.png",
+        "alt": "Raute mit zwei Hälften: unten Feature mit der Spitze Technical excellence, oben Fidelity mit der Spitze User Acceptance.",
+        "width": 1440,
+        "height": 912
+      },
+      {
+        "kind": "paragraph",
+        "text": "Die untere Hälfte gehört den Feature-Tests. Mit technischer Exzellenz klärt die KI, ob die Software sauber gebaut ist. Die obere Hälfte gehört der Fidelity und bereitet das System auf die Abnahme durch den Nutzer vor. Fidelity Tests klären, ob gebaut wurde, was in den Anforderungen steht. Dabei wird es immer wichtiger, Menschen in der Entwicklung zu haben, die genau beschreiben können, was sie eigentlich benötigen."
+      },
+      {
+        "kind": "paragraph",
+        "text": "Für den Nutzer bedeutet das eine angenehme Arbeitsteilung. Er bekommt ein System übergeben, in dem er nicht mehr nach doppelten Erstattungen und vergessenen Randfällen suchen muss. Er prüft es lediglich gegen seine Erwartungshaltung: Ist es das, was ich mir vorgestellt habe? Diese Frage bleibt bei ihm. Sie ist allerdings deutlich angenehmer zu beantworten, wenn auf dem Weg dorthin schon jemand aufgepasst hat, dass die KI nicht nach Gefühl abbiegt."
+      }
+    ]
+  },
+  "en": {
+    "title": "Fidelity Tests",
+    "subtitle": "Is the AI actually sticking to what we ordered?",
+    "layout": "wide",
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "Let us begin with the hot take that extends the coffee break in some development teams: “By now, an AI writes better code than most people.” It knows more libraries than we will ever install, writes faster than we can read, and still delivers neatly indented code at 4:45 p.m. on a Friday. It just works in a completely different way than we do. And those who work differently also make different mistakes.",
+        "spans": [
+          {
+            "start": 88,
+            "end": 140,
+            "italic": true
+          }
+        ]
+      },
+      {
+        "kind": "paragraph",
+        "text": "People make typos, forget a bracket or copy the wrong block. At least those mistakes look like mistakes. AI code, by contrast, is tidy, pleasantly commented and carries itself with the calm of someone who has never received a follow-up question from the business side. Its weaknesses sit in places where, with so much order around, we would never think to look. That is why the perspective from which we test is changing."
+      },
+      {
+        "kind": "paragraph",
+        "text": "This does not call for stricter rules. At the same level of risk, AI code is held to the same standard as code written by humans. A bank transfer that is executed twice could not care less who wrote the line responsible for it. The old saying still holds: “Good quality means having your risks under control.” Inconveniently, no project so far has had enough time to safeguard against every eventuality. We have to concentrate on a few quality attributes. So it is worth taking a close look at where an AI typically goes wrong.",
+        "spans": [
+          {
+            "start": 256,
+            "end": 309,
+            "italic": true
+          }
+        ]
+      },
+      {
+        "kind": "example",
+        "label": "Four ways of being very convincingly wrong",
+        "text": "Take an online shop and a requirement that could sit in any backlog: “Customers should be able to cancel their order.” One sentence that immediately raises a lot of questions. The AI answers the first one all by itself. It interprets requirements and makes assumptions wherever something is unclear or not specified at all. Are you allowed to cancel when the parcel is already in the delivery van? The requirement says nothing about that, so the AI decides generously: of course. ;)\n\nThen there are the edge cases, which the AI likes to overlook. The standard flow works flawlessly until someone cancels an empty order, until an old record from 2019 turns up whose format nobody wants to explain anymore, or until an impatient customer clicks “Cancel” twice and gets their money back twice. That is customer loyalty, albeit an expensive kind.\n\nThe third way concerns interfaces. The code calls the payment service with a parameter that really exists, but only in a library version that we have not installed yet. The AI has read the documentation thoroughly, just the one from the day after tomorrow.\n\nAnd finally, the half-finished change: the user interface dutifully hides the cancel button once the order has shipped. The API still accepts the cancellation, from anyone who knows its address.\n\nAll four cases have something in common. The code does something plausible. It just does something other than what we meant."
+      },
+      {
+        "kind": "h1",
+        "text": "First the requirement, then the code",
+        "anchor": "anforderung-vor-code"
+      },
+      {
+        "kind": "paragraph",
+        "text": "The more development tasks we automate and hand over to the AI, the more an unspectacular approach pays off: we derive the expected behavior from the acceptance criteria and write it down before the first line of code is created. The AI is welcome to write the tests for it itself. There is just one catch. If it derives code and tests from the same wrong assumption, both turn green together. That is about as meaningful as a student who grades their own exam and is delighted with the straight A. That is why the expected result comes from the requirement, and it is fixed before the solution it is meant to check exists."
+      },
+      {
+        "kind": "paragraph",
+        "text": "Anyone who has ever dealt with software testing knows the test pyramid."
+      },
+      {
+        "kind": "image",
+        "src": "/artikelbild-test-pyramid-en.png",
+        "alt": "Test pyramid with three levels: Feature (Unit Tests) at the bottom, Integration and System in the middle, Acceptance at the top.",
+        "width": 1600,
+        "height": 1200
+      },
+      {
+        "kind": "paragraph",
+        "text": "At the very bottom lies the broad foundation of unit tests, which check individual functions. Above them come integration and system tests, which look at whether the features of the software work together. At the top sits the acceptance test: the user checks whether the implementation meets their expectations."
+      },
+      {
+        "kind": "paragraph",
+        "text": "The technical levels of this pyramid are increasingly taken over by the AI. Writing tests, running them, fixing bugs and starting all over again: nobody does that more diligently, or with fewer complaints. This shifts the question that occupies us. Whether the code runs is something the AI can settle quite well on its own. We want to make sure that it follows our instructions and that the system evolves along the route we described in the requirements."
+      },
+      {
+        "kind": "h1",
+        "text": "Guardrails for the route",
+        "anchor": "leitplanken"
+      },
+      {
+        "kind": "paragraph",
+        "text": "Let us picture development as a road on which things move forward feature by feature. An agent travels this road at quite a pace. It keeps travelling at quite a pace even when it took a wrong turn three kilometers ago."
+      },
+      {
+        "kind": "image",
+        "src": "/artikelbild-fidelity-guardrails-en.png",
+        "alt": "The development of the features runs as an arrow towards the upper right; to its left and right, Fidelity Guardrails mark the limits of the route.",
+        "width": 1498,
+        "height": 1050
+      },
+      {
+        "kind": "paragraph",
+        "text": "That is what fidelity tests are for: tests of faithfulness, so to speak."
+      },
+      {
+        "kind": "example",
+        "text": "Some still know the word from the stereo system: high fidelity, the faithful reproduction of sound. The system is supposed to play back what was recorded and, ideally, not contribute its own interpretation of Beethoven. We expect the same from the agents that write our code."
+      },
+      {
+        "kind": "paragraph",
+        "text": "Fidelity tests check whether they have kept to the given direction. They stand like guardrails to the left and right of the route and speak up as soon as the implementation drifts away from the requirements."
+      },
+      {
+        "kind": "paragraph",
+        "text": "The real work lies in the analysis, long before the first test run. Does our software do something that gives us added value? And how would we recognize that? Anyone who cannot answer these two questions for a requirement does not have a testing problem yet. They have a requirement that is not finished yet."
+      },
+      {
+        "kind": "h1",
+        "text": "AI Test Pyramid²",
+        "anchor": "test-pyramide"
+      },
+      {
+        "kind": "paragraph",
+        "text": "When the AI takes care of the technical legwork, the picture of testing changes as well."
+      },
+      {
+        "kind": "image",
+        "src": "/artikelbild-fidelity-diamond-en.png",
+        "alt": "Diamond with two halves: Feature at the bottom with the tip Technical excellence, Fidelity at the top with the tip User Acceptance.",
+        "width": 1440,
+        "height": 912
+      },
+      {
+        "kind": "paragraph",
+        "text": "The lower half belongs to the feature tests. With technical excellence, the AI determines whether the software is cleanly built. The upper half belongs to fidelity and prepares the system for acceptance by the user. Fidelity tests determine whether what was built is what the requirements say. It is becoming ever more important to have people in development who can describe exactly what they actually need."
+      },
+      {
+        "kind": "paragraph",
+        "text": "For the user, this means a pleasant division of labor. They are handed a system in which they no longer have to hunt for double refunds and forgotten edge cases. They merely check it against their expectations: is this what I had in mind? That question stays with them. It is, however, considerably more pleasant to answer when someone has already made sure along the way that the AI does not take its turns by gut feeling."
+      }
+    ]
+  }
+}
