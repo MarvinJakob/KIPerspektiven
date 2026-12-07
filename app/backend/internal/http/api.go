@@ -35,9 +35,7 @@ type apiServer struct {
 	// contactLimiter begrenzt angenommene Nachrichten der Kontaktseite je IP-Adresse (Anforderung #4).
 	contactLimiter *auth.Limiter
 
-	// Anmeldung (Ticket #138). login prüft die Zugangsdaten samt Argon2-Passwortprüfung (accounts.Login).
-	// Tests im Paket halten die Prüfung dort an, um parallele Anmeldeversuche deterministisch zu zählen.
-	login          func(ctx context.Context, email, password string) (service.Session, error)
+	// Anmeldung und Passwortänderung (Ticket #138): Begrenzungen vor der Argon2-Passwortprüfung.
 	limiter        *auth.Limiter  // Fehlversuche je IP-Adresse
 	passwordChecks *auth.Throttle // gleichzeitige Passwortprüfungen über alle IP-Adressen
 }
@@ -54,7 +52,13 @@ func langOf(p *api.Lang) service.Lang {
 // validLang lehnt Sprachen ab, die nicht im Vertrag stehen.
 func validLang(p *api.Lang) bool { return p == nil || p.Valid() }
 
-const msgBadLang = "Unbekannte Sprache. Erlaubt sind de und en."
+// Meldungen, die mehrere Handler wortgleich ausgeben. Sie sind Teil der API-Antworten und bleiben unverändert.
+const (
+	msgBadLang         = "Unbekannte Sprache. Erlaubt sind de und en."
+	msgUnauthenticated = "Anmeldung erforderlich."
+	msgInternalError   = "Interner Fehler."
+	msgTooManyFailures = "Zu viele Fehlversuche. Bitte in 15 Minuten erneut versuchen."
+)
 
 func (s *apiServer) GetHealth(ctx context.Context, _ api.GetHealthRequestObject) (api.GetHealthResponseObject, error) {
 	if err := s.svc.Health(ctx); err != nil {
@@ -141,7 +145,7 @@ func (s *apiServer) GetPost(ctx context.Context, req api.GetPostRequestObject) (
 	p, err := s.svc.Post(ctx, req.Slug, langOf(req.Params.Lang))
 	if errors.Is(err, service.ErrNotFound) {
 		// Entwürfe und unbekannte Beiträge sind nicht unterscheidbar (Anforderung 4).
-		return api.GetPost404JSONResponse{NotFoundJSONResponse: api.NotFoundJSONResponse{Message: "Beitrag nicht gefunden."}}, nil
+		return api.GetPost404JSONResponse{NotFoundJSONResponse: api.NotFoundJSONResponse{Message: msgPostNotFound}}, nil
 	}
 	if err != nil {
 		return nil, err
@@ -286,17 +290,17 @@ func registerAPI(mux *http.ServeMux, srv *apiServer, log *slog.Logger) {
 				writeJSONError(w, http.StatusRequestEntityTooLarge, "Die Anfrage ist zu groß.")
 				return
 			}
-			writeJSONError(w, http.StatusBadRequest, "Ungültige Anfrage.")
+			writeJSONError(w, http.StatusBadRequest, msgNoBody)
 		},
 		ResponseErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
 			log.Error("api-fehler", "pfad", r.URL.Path, "fehler", err)
-			writeJSONError(w, http.StatusInternalServerError, "Interner Fehler.")
+			writeJSONError(w, http.StatusInternalServerError, msgInternalError)
 		},
 	})
 	api.HandlerWithOptions(strict, api.StdHTTPServerOptions{
 		BaseRouter: mux,
 		ErrorHandlerFunc: func(w http.ResponseWriter, _ *http.Request, err error) {
-			writeJSONError(w, http.StatusBadRequest, "Ungültige Anfrage.")
+			writeJSONError(w, http.StatusBadRequest, msgNoBody)
 		},
 	})
 	// Unbekannte API-Pfade liefern JSON statt der Webseite.

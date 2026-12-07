@@ -24,6 +24,7 @@ import (
 	"time"
 
 	"ki-web/backend/internal/audit"
+	"ki-web/backend/internal/auth"
 	"ki-web/backend/internal/clientip"
 	httpserver "ki-web/backend/internal/http"
 	"ki-web/backend/internal/linkedin"
@@ -132,6 +133,10 @@ func runServer(cfg config, log *slog.Logger) error {
 	if err != nil {
 		return err
 	}
+
+	// Platzhalter-Hash der Anmeldung vor der ersten Anfrage berechnen. Die übrigen Befehle (healthcheck, backup,
+	// user) brauchen ihn nicht und sparen so beim Start eine Argon2id-Berechnung.
+	auth.WarmUp()
 
 	public := service.NewPublic(store.New(db))
 	accounts := service.NewAccounts(db)
@@ -278,7 +283,7 @@ func shareOnSocialMedia(ctx context.Context, social *service.Social, log *slog.L
 	}
 }
 
-// cleanupSessions löscht abgelaufene Sitzungen beim Start und danach täglich (ARCHITECTURE.md, Abschnitt 4).
+// cleanupSessions löscht abgelaufene Sitzungen beim Start und danach täglich (ARCHITECTURE.md, Abschnitt 2).
 func cleanupSessions(ctx context.Context, accounts *service.Accounts, log *slog.Logger) {
 	t := time.NewTicker(24 * time.Hour)
 	defer t.Stop()

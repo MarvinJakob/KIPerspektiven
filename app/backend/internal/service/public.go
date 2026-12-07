@@ -1,4 +1,6 @@
-// Package service enthält die Fachlogik: Sichtbarkeit von Beiträgen und Sprachauswahl.
+// Package service enthält die Fachlogik: öffentliche Inhalte mit Sichtbarkeit und Sprachauswahl (public.go),
+// Redaktion für Beiträge und Themenartikel, Konten, Rollen und Sitzungen, Statistik, Kontakt- und
+// Beratungsanfragen samt Löschfristen und das Teilen auf LinkedIn.
 package service
 
 import (
@@ -8,7 +10,6 @@ import (
 	"math"
 	"strings"
 	"time"
-	"unicode"
 
 	"ki-web/backend/internal/media"
 	"ki-web/backend/internal/store"
@@ -41,6 +42,8 @@ var ErrNotFound = errors.New("nicht gefunden")
 // FeaturedLimit ist die Höchstzahl der Beiträge im Karussell der Startseite.
 const FeaturedLimit = 3
 
+// TopicRef ist der Verweis auf ein Thema. Lang ist die Sprache der gelieferten Fassung; sie weicht von der
+// gewünschten ab, wenn die Übersetzung fehlt.
 type TopicRef struct {
 	Slug  string
 	Lang  Lang
@@ -48,6 +51,7 @@ type TopicRef struct {
 	Label string
 }
 
+// Topic ist ein Thema mit Texten, der Zahl seiner veröffentlichten Beiträge und den vorhandenen Sprachen.
 type Topic struct {
 	TopicRef
 	Summary      string
@@ -56,11 +60,14 @@ type Topic struct {
 	Translations []Lang
 }
 
+// TopicDetail ist ein Thema mit seinen veröffentlichten Beiträgen.
 type TopicDetail struct {
 	Topic
 	Posts []PostSummary
 }
 
+// Image ist das Titelbild eines Beitrags mit den Adressen seiner Varianten. AltLang ist die Sprache des
+// gelieferten Alternativtexts.
 type Image struct {
 	Src, Srcset   string
 	OGImage       string
@@ -69,6 +76,8 @@ type Image struct {
 	AltLang       Lang
 }
 
+// PostSummary ist ein veröffentlichter Beitrag ohne Beitragstext, wie ihn Listen zeigen. Lang ist die Sprache
+// der gelieferten Fassung, Translations nennt alle vorhandenen.
 type PostSummary struct {
 	ID           int64
 	Slug         string
@@ -83,6 +92,7 @@ type PostSummary struct {
 	Cover        *Image
 }
 
+// Post ist ein veröffentlichter Beitrag mit Beitragstext, geschätzter Lesezeit und Autor.
 type Post struct {
 	PostSummary
 	BodyMarkdown   string
@@ -96,6 +106,7 @@ type Public struct {
 	q store.Querier
 }
 
+// NewPublic erzeugt den Dienst für die öffentliche Webseite.
 func NewPublic(q store.Querier) *Public { return &Public{q: q} }
 
 // Health prüft die Datenbank.
@@ -258,7 +269,7 @@ func (s *Public) author(ctx context.Context, id sql.NullInt64) (*PostAuthor, err
 
 // ReadingMinutes schätzt die Lesezeit bei 200 Wörtern pro Minute, mindestens eine Minute.
 func ReadingMinutes(text string) int {
-	words := len(strings.FieldsFunc(text, func(r rune) bool { return unicode.IsSpace(r) }))
+	words := len(strings.Fields(text))
 	return max(1, int(math.Ceil(float64(words)/200)))
 }
 
@@ -427,7 +438,7 @@ func (s *Public) images(ctx context.Context, ids []int64) (map[int64]func(Lang) 
 		alts[tr.MediaID][Lang(tr.Lang)] = tr.AltText
 	}
 	for _, m := range rows {
-		// Ohne Alternativtext erscheint kein Bild öffentlich (Ticket #25), sondern weiter die Themengrafik.
+		// Ohne Alternativtext erscheint kein Bild öffentlich (Ticket #25); der Beitrag bleibt dann ohne Titelbild.
 		if len(alts[m.ID]) == 0 {
 			continue
 		}

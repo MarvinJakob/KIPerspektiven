@@ -433,14 +433,14 @@ func TestREQ85AC12AblehnungSichtbarUndWiederholbar(t *testing.T) {
 		t.Errorf("%d Versuche, ein fehlgeschlagener Versand darf nicht automatisch wiederholt werden", len(st.li.tokens))
 	}
 	st.li.err = nil
-	if _, err := st.so.Retry(st.ctx, p.ID); err != nil {
+	if err := st.so.Retry(st.ctx, p.ID); err != nil {
 		t.Fatal(err)
 	}
 	st.send()
 	if s := st.share(p.ID); s.State != ShareSucceeded || st.li.count() != 1 {
 		t.Errorf("nach Wiederholung %+v mit %d Posts, erwartet geteilt und genau 1 Post", s, st.li.count())
 	}
-	if _, err := st.so.Retry(st.ctx, p.ID); err == nil {
+	if err := st.so.Retry(st.ctx, p.ID); err == nil {
 		t.Error("ein geteilter Beitrag darf nicht erneut gesendet werden")
 	}
 }
@@ -487,7 +487,7 @@ func TestREQ85AC13UnklarerAusgangOhneWiederholung(t *testing.T) {
 		t.Errorf("Status %+v, erwartet unklaren Ausgang mit Prüfhinweis", s)
 	}
 	st.li.err = nil
-	if _, err := st.so.Retry(st.ctx, p.ID); err == nil {
+	if err := st.so.Retry(st.ctx, p.ID); err == nil {
 		t.Error("bei unklarem Ausgang darf keine Wiederholung möglich sein")
 	}
 	st.send()

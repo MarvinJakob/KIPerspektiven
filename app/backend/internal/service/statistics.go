@@ -16,7 +16,8 @@ import (
 )
 
 // StatsZone legt fest, wann ein Tag der Statistik beginnt. Tageszähler und Zeiträume gelten für
-// Kalendertage in deutscher Zeit, so wie die Redaktion sie liest.
+// Kalendertage in deutscher Zeit, so wie die Redaktion sie liest. Dieselbe Zone gilt für die Löschfristen
+// (retention.go) und den Stand der Themenartikel (articles.go).
 var StatsZone = mustLoadZone("Europe/Berlin")
 
 func mustLoadZone(name string) *time.Location {
@@ -26,8 +27,6 @@ func mustLoadZone(name string) *time.Location {
 	}
 	return loc
 }
-
-const dayLayout = "2006-01-02"
 
 // Period ist ein Auswertungszeitraum der Statistik (Ticket #130).
 type Period string
@@ -105,13 +104,14 @@ func NewStatistics(db *sql.DB, dimensions []string, maxLevel int) *Statistics {
 	return &Statistics{db: db, q: store.New(db), dimensions: dimensions, maxLevel: maxLevel, now: time.Now}
 }
 
-// firstDay liefert 0:00 Uhr deutscher Zeit am ersten Tag des Zeitraums; ok ist false ohne Begrenzung.
-func (s *Statistics) firstDay(p Period) (start time.Time, ok bool) {
+// periodStart liefert 0:00 Uhr deutscher Zeit am ersten Tag des Zeitraums, der mit dem Kalendertag von now
+// endet; ok ist false ohne Begrenzung.
+func periodStart(p Period, now time.Time) (start time.Time, ok bool) {
 	n := p.days()
 	if n == 0 {
 		return time.Time{}, false
 	}
-	y, m, d := s.now().In(StatsZone).Date()
+	y, m, d := now.In(StatsZone).Date()
 	return time.Date(y, m, d-(n-1), 0, 0, 0, 0, StatsZone), true
 }
 
@@ -136,7 +136,7 @@ func (s *Statistics) SaveReadinessResult(ctx context.Context, key string, lang L
 	}
 	defer tx.Rollback()
 	q := s.q.WithTx(tx)
-	now := s.now().UTC().Format(time.RFC3339)
+	now := formatTime(s.now())
 	keyHash := auth.HashToken(key)
 
 	cur, err := q.GetReadinessResultByKey(ctx, keyHash)
@@ -232,9 +232,9 @@ func (s *Statistics) DeleteReadinessResult(ctx context.Context, key string) erro
 func (s *Statistics) ReadinessResults(ctx context.Context, p Period, page int) (ReadinessResultPage, error) {
 	page = max(page, 1)
 	since := ""
-	if start, ok := s.firstDay(p); ok {
+	if start, ok := periodStart(p, s.now()); ok {
 		// Zeitpunkte sind RFC 3339 in UTC ohne Sekundenbruchteile; der Textvergleich entspricht der Zeitfolge.
-		since = start.UTC().Format(time.RFC3339)
+		since = formatTime(start)
 	}
 	total, err := s.q.CountReadinessResults(ctx, since)
 	if err != nil {

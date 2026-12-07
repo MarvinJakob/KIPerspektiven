@@ -18,7 +18,7 @@ import (
 	_ "golang.org/x/image/webp" // registriert den WebP-Decoder
 )
 
-// Grenzen für hochgeladene Bilder (Ticket #25, ARCHITECTURE.md, Abschnitt 7).
+// Grenzen für hochgeladene Bilder (Ticket #25; ARCHITECTURE.md, Abschnitt 8; app/README.md, „Titelbilder“).
 const (
 	MaxUploadBytes = 5 << 20    // 5 MB
 	maxPixels      = 40_000_000 // schützt vor Bildern, die beim Dekodieren den Speicher sprengen
@@ -45,6 +45,7 @@ type Stored struct {
 // Store legt Bilder im Medienverzeichnis ab. Nur das Backend schreibt dorthin; Caddy liest.
 type Store struct{ Dir string }
 
+// NewStore erzeugt die Ablage für das Medienverzeichnis dir. Save legt das Verzeichnis bei Bedarf an.
 func NewStore(dir string) *Store { return &Store{Dir: dir} }
 
 var allowed = map[string]bool{"image/jpeg": true, "image/png": true, "image/webp": true}

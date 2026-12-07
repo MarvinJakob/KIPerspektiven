@@ -3,12 +3,18 @@ package httpserver
 import (
 	"context"
 	"errors"
-	"io"
+	"net/http"
 
 	"ki-web/backend/internal/api"
 	"ki-web/backend/internal/media"
 	"ki-web/backend/internal/service"
 )
+
+// Handler für Themenartikel (Tickets #67, #136, #141): öffentlich unter /api/articles und
+// /api/topics/{slug}/article, für die Redaktion unter /api/admin/articles. Sitzung, Rolle und CSRF-Token der
+// Redaktionspfade prüft guard vorab.
+
+const msgArticleNotFound = "Themenartikel nicht gefunden."
 
 func (s *apiServer) ListArticles(ctx context.Context, req api.ListArticlesRequestObject) (api.ListArticlesResponseObject, error) {
 	if !validLang(req.Params.Lang) {
@@ -25,7 +31,7 @@ func (s *apiServer) GetArticle(ctx context.Context, req api.GetArticleRequestObj
 	}
 	article, err := s.svc.Article(ctx, req.Id, langOf(req.Params.Lang))
 	if errors.Is(err, service.ErrNotFound) {
-		return api.GetArticle404JSONResponse{NotFoundJSONResponse: api.NotFoundJSONResponse{Message: "Themenartikel nicht gefunden."}}, nil
+		return api.GetArticle404JSONResponse{NotFoundJSONResponse: api.NotFoundJSONResponse{Message: msgArticleNotFound}}, nil
 	}
 	return api.GetArticle200JSONResponse(article), err
 }
@@ -36,7 +42,7 @@ func (s *apiServer) GetTopicArticle(ctx context.Context, req api.GetTopicArticle
 	}
 	article, err := s.svc.TopicArticle(ctx, req.Slug, langOf(req.Params.Lang))
 	if errors.Is(err, service.ErrNotFound) {
-		return api.GetTopicArticle404JSONResponse{NotFoundJSONResponse: api.NotFoundJSONResponse{Message: "Themenartikel nicht gefunden."}}, nil
+		return api.GetTopicArticle404JSONResponse{NotFoundJSONResponse: api.NotFoundJSONResponse{Message: msgArticleNotFound}}, nil
 	}
 	return api.GetTopicArticle200JSONResponse(article), err
 }
@@ -52,7 +58,7 @@ func (s *apiServer) AdminGetArticle(ctx context.Context, req api.AdminGetArticle
 
 	article, err := s.editorial.Article(ctx, req.Id)
 	if errors.Is(err, service.ErrNotFound) {
-		return api.AdminGetArticle404JSONResponse{NotFoundJSONResponse: api.NotFoundJSONResponse{Message: "Themenartikel nicht gefunden."}}, nil
+		return api.AdminGetArticle404JSONResponse{NotFoundJSONResponse: api.NotFoundJSONResponse{Message: msgArticleNotFound}}, nil
 	}
 	return api.AdminGetArticle200JSONResponse(article), err
 }
@@ -64,7 +70,7 @@ func (s *apiServer) AdminUpdateArticle(ctx context.Context, req api.AdminUpdateA
 	id, _ := identityFrom(ctx)
 	article, err := s.editorial.SaveArticle(ctx, &req.Id, id.UserID, *req.Body)
 	if errors.Is(err, service.ErrNotFound) {
-		return api.AdminUpdateArticle404JSONResponse{NotFoundJSONResponse: api.NotFoundJSONResponse{Message: "Themenartikel nicht gefunden."}}, nil
+		return api.AdminUpdateArticle404JSONResponse{NotFoundJSONResponse: api.NotFoundJSONResponse{Message: msgArticleNotFound}}, nil
 	}
 	var validation *service.ValidationError
 	if errors.As(err, &validation) {
@@ -95,7 +101,7 @@ func (s *apiServer) AdminPreviewArticle(ctx context.Context, req api.AdminPrevie
 	id, _ := identityFrom(ctx)
 	article, err := s.editorial.PreviewArticle(ctx, id.UserID, *req.Body)
 	if errors.Is(err, service.ErrNotFound) {
-		return api.AdminPreviewArticle404JSONResponse{NotFoundJSONResponse: api.NotFoundJSONResponse{Message: "Themenartikel nicht gefunden."}}, nil
+		return api.AdminPreviewArticle404JSONResponse{NotFoundJSONResponse: api.NotFoundJSONResponse{Message: msgArticleNotFound}}, nil
 	}
 	var validation *service.ValidationError
 	if errors.As(err, &validation) {
@@ -107,7 +113,7 @@ func (s *apiServer) AdminPreviewArticle(ctx context.Context, req api.AdminPrevie
 func (s *apiServer) AdminDeleteArticle(ctx context.Context, req api.AdminDeleteArticleRequestObject) (api.AdminDeleteArticleResponseObject, error) {
 	err := s.editorial.DeleteArticle(ctx, req.Id)
 	if errors.Is(err, service.ErrNotFound) {
-		return api.AdminDeleteArticle404JSONResponse{NotFoundJSONResponse: api.NotFoundJSONResponse{Message: "Themenartikel nicht gefunden."}}, nil
+		return api.AdminDeleteArticle404JSONResponse{NotFoundJSONResponse: api.NotFoundJSONResponse{Message: msgArticleNotFound}}, nil
 	}
 	return api.AdminDeleteArticle204Response{}, err
 }
@@ -119,25 +125,14 @@ func (s *apiServer) AdminUploadArticleImage(ctx context.Context, req api.AdminUp
 	if req.Body == nil {
 		return api.AdminUploadArticleImage400JSONResponse{BadRequestJSONResponse: api.BadRequestJSONResponse{Message: msgNoBody}}, nil
 	}
-	for {
-		part, err := req.Body.NextPart()
-		if errors.Is(err, io.EOF) {
-			return api.AdminUploadArticleImage422JSONResponse{UnprocessableJSONResponse: api.UnprocessableJSONResponse{Message: "Bitte eine Bilddatei auswählen."}}, nil
-		}
-		if err != nil {
-			return api.AdminUploadArticleImage400JSONResponse{BadRequestJSONResponse: api.BadRequestJSONResponse{Message: msgNoBody}}, nil
-		}
-		if part.FormName() != "file" {
-			continue
-		}
-		stored, err := s.media.Save(part)
-		var upload *media.UploadError
-		if errors.As(err, &upload) {
-			return api.AdminUploadArticleImage422JSONResponse{UnprocessableJSONResponse: api.UnprocessableJSONResponse{Message: upload.Msg}}, nil
-		}
-		if err != nil {
-			return nil, err
-		}
-		return api.AdminUploadArticleImage200JSONResponse{Src: media.URL(stored.Key, stored.MimeType, "960"), Width: stored.Width, Height: stored.Height}, nil
+	stored, status, msg, err := s.saveUpload(req.Body)
+	switch {
+	case err != nil:
+		return nil, err
+	case status == http.StatusBadRequest:
+		return api.AdminUploadArticleImage400JSONResponse{BadRequestJSONResponse: api.BadRequestJSONResponse{Message: msg}}, nil
+	case status != 0:
+		return api.AdminUploadArticleImage422JSONResponse{UnprocessableJSONResponse: api.UnprocessableJSONResponse{Message: msg}}, nil
 	}
+	return api.AdminUploadArticleImage200JSONResponse{Src: media.URL(stored.Key, stored.MimeType, "960"), Width: stored.Width, Height: stored.Height}, nil
 }

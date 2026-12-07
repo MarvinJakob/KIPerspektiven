@@ -111,7 +111,7 @@ func TestREQ64AC3AdminRolleNichtEntziehbar(t *testing.T) {
 	actor := mustCreate(t, a, "chef@example.test", RoleAdmin)
 	other := mustCreate(t, a, "zweiter.admin@example.test", RoleAdmin, RoleMarketing)
 	for _, target := range []User{actor, other} {
-		_, err := a.SetRoles(ctx, actor.ID, target.ID, Roles{RoleEditor, RoleMarketing})
+		_, err := a.SetRoles(ctx, target.ID, Roles{RoleEditor, RoleMarketing})
 		if !errors.Is(err, ErrAdminFixed) {
 			t.Errorf("%s: Entzug der Admin-Rolle muss abgewiesen werden, erhalten %v", target.Email, err)
 		}
@@ -130,24 +130,24 @@ func TestREQ64AC3AdminRolleNichtEntziehbar(t *testing.T) {
 func TestREQ64AC3AdminRolleVergebenUndWeitereRollenAendern(t *testing.T) {
 	a, _ := newAccountsTest(t)
 	ctx := context.Background()
-	actor := mustCreate(t, a, "chef@example.test", RoleAdmin)
+	mustCreate(t, a, "chef@example.test", RoleAdmin)
 	u := mustCreate(t, a, "redaktion@example.test", RoleEditor)
 
-	got, err := a.SetRoles(ctx, actor.ID, u.ID, Roles{RoleMarketing})
+	got, err := a.SetRoles(ctx, u.ID, Roles{RoleMarketing})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got.Roles.Has(RoleEditor) || !got.Roles.Has(RoleMarketing) {
 		t.Fatalf("REQ-64-AC1: Rollen werden ersetzt, erhalten %v", got.Roles)
 	}
-	got, err = a.SetRoles(ctx, actor.ID, u.ID, Roles{RoleAdmin, RoleMarketing})
+	got, err = a.SetRoles(ctx, u.ID, Roles{RoleAdmin, RoleMarketing})
 	if err != nil || !got.Roles.Has(RoleAdmin) {
 		t.Fatalf("Entscheidung 1: Admins dürfen die Admin-Rolle vergeben, erhalten %v, %v", got.Roles, err)
 	}
-	if _, err := a.SetRoles(ctx, actor.ID, u.ID, Roles{}); err == nil {
+	if _, err := a.SetRoles(ctx, u.ID, Roles{}); err == nil {
 		t.Fatal("REQ-64-AC1: Rollenänderung ohne Rolle muss abgewiesen werden")
 	}
-	if _, err := a.SetRoles(ctx, actor.ID, 999999, Roles{RoleEditor}); !errors.Is(err, ErrNotFound) {
+	if _, err := a.SetRoles(ctx, 999999, Roles{RoleEditor}); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("unbekanntes Konto: ErrNotFound erwartet, erhalten %v", err)
 	}
 }

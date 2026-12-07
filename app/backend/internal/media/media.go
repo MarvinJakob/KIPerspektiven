@@ -1,4 +1,4 @@
-// Package media kapselt alles rund um Bilder (ARCHITECTURE.md, Abschnitt 7).
+// Package media kapselt alles rund um Bilder (ARCHITECTURE.md, Abschnitt 8).
 //
 // media.go baut die URLs der Bildvarianten, store.go prüft, kodiert und speichert hochgeladene Bilder
 // (Ticket #25).

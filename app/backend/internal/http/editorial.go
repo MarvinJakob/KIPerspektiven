@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"io"
+	"mime/multipart"
+	"net/http"
 
 	"ki-web/backend/internal/api"
 	"ki-web/backend/internal/media"
@@ -219,32 +221,14 @@ func (s *apiServer) AdminSetPostCover(ctx context.Context, req api.AdminSetPostC
 	if req.Body == nil {
 		return api.AdminSetPostCover400JSONResponse{BadRequestJSONResponse: api.BadRequestJSONResponse{Message: msgNoBody}}, nil
 	}
-	var stored media.Stored
-	found := false
-	for {
-		part, err := req.Body.NextPart()
-		if errors.Is(err, io.EOF) {
-			break
-		}
-		if err != nil {
-			return api.AdminSetPostCover400JSONResponse{BadRequestJSONResponse: api.BadRequestJSONResponse{Message: msgNoBody}}, nil
-		}
-		if part.FormName() != "file" {
-			continue
-		}
-		found = true
-		stored, err = s.media.Save(part)
-		var uerr *media.UploadError
-		if errors.As(err, &uerr) {
-			return api.AdminSetPostCover422JSONResponse{UnprocessableJSONResponse: api.UnprocessableJSONResponse{Message: uerr.Msg}}, nil
-		}
-		if err != nil {
-			return nil, err
-		}
-		break
-	}
-	if !found {
-		return api.AdminSetPostCover422JSONResponse{UnprocessableJSONResponse: api.UnprocessableJSONResponse{Message: "Bitte eine Bilddatei auswählen."}}, nil
+	stored, status, msg, err := s.saveUpload(req.Body)
+	switch {
+	case err != nil:
+		return nil, err
+	case status == http.StatusBadRequest:
+		return api.AdminSetPostCover400JSONResponse{BadRequestJSONResponse: api.BadRequestJSONResponse{Message: msg}}, nil
+	case status != 0:
+		return api.AdminSetPostCover422JSONResponse{UnprocessableJSONResponse: api.UnprocessableJSONResponse{Message: msg}}, nil
 	}
 	p, old, err := s.editorial.SetCover(ctx, req.Id, stored)
 	if err != nil {
@@ -275,6 +259,38 @@ func (s *apiServer) AdminDeletePostCover(ctx context.Context, req api.AdminDelet
 	return api.AdminDeletePostCover200JSONResponse(toEditorPost(p)), nil
 }
 
+// msgNoFile meldet einen Upload ohne Bild im Feld „file“.
+const msgNoFile = "Bitte eine Bilddatei auswählen."
+
+// saveUpload liest das Bild aus dem Feld „file“ eines Multipart-Uploads, prüft es und speichert seine Varianten.
+// Titelbild, Profilbild und Artikelbild nutzen denselben Weg. Bei Erfolg ist status 0. Sonst nennt status die
+// Antwort (400: Anfrage nicht lesbar, 422: kein oder ungültiges Bild) und msg ihre Meldung; es wurde nichts
+// gespeichert. err meldet einen internen Fehler.
+func (s *apiServer) saveUpload(body *multipart.Reader) (stored media.Stored, status int, msg string, err error) {
+	for {
+		part, err := body.NextPart()
+		if errors.Is(err, io.EOF) {
+			return media.Stored{}, http.StatusUnprocessableEntity, msgNoFile, nil
+		}
+		if err != nil {
+			return media.Stored{}, http.StatusBadRequest, msgNoBody, nil
+		}
+		if part.FormName() != "file" {
+			continue
+		}
+		stored, err := s.media.Save(part)
+		var uerr *media.UploadError
+		if errors.As(err, &uerr) {
+			return media.Stored{}, http.StatusUnprocessableEntity, uerr.Msg, nil
+		}
+		if err != nil {
+			return media.Stored{}, 0, "", err
+		}
+		return stored, 0, "", nil
+	}
+}
+
+// removeMedia löscht die Dateien eines Bildes; ein Fehler wird nur protokolliert.
 func (s *apiServer) removeMedia(key, mimeType string) {
 	if s.media == nil {
 		return

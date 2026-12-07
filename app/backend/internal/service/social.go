@@ -187,7 +187,7 @@ func (s *Social) ConnectLinkedIn(ctx context.Context, memberID, name, token stri
 	now := formatTime(s.now())
 	return s.q.SaveSocialConnection(ctx, store.SaveSocialConnectionParams{
 		Platform: PlatformLinkedIn, MemberID: memberID, MemberName: name, AccessToken: token,
-		TokenExpiresAt: sql.NullString{String: formatTime(expiresAt), Valid: true},
+		TokenExpiresAt: nullTime(expiresAt),
 		ConnectedAt:    sql.NullString{String: now, Valid: true}, UpdatedAt: now,
 	})
 }
@@ -238,29 +238,29 @@ func loadShare(ctx context.Context, q *store.Queries, postID int64) (*Share, err
 
 // Retry sendet einen eindeutig abgelehnten Versand erneut (REQ-85-AC12). Bei unklarem Ausgang ist das gesperrt,
 // damit kein zweiter Post entsteht (REQ-85-AC13).
-func (s *Social) Retry(ctx context.Context, postID int64) (*Share, error) {
+func (s *Social) Retry(ctx context.Context, postID int64) error {
 	n, err := s.q.RetrySocialShare(ctx, store.RetrySocialShareParams{UpdatedAt: formatTime(s.now()), PostID: postID, Platform: PlatformLinkedIn})
 	if err != nil {
-		return nil, err
+		return err
 	}
 	if n == 0 {
 		cur, err := s.Share(ctx, postID)
 		if err != nil {
-			return nil, err
+			return err
 		}
 		switch {
 		case cur == nil:
-			return nil, invalid("%s", msgRetryNoShare)
+			return invalid("%s", msgRetryNoShare)
 		case cur.State == ShareUnknown:
-			return nil, invalid("%s", msgRetryUnknown)
+			return invalid("%s", msgRetryUnknown)
 		case cur.State == ShareSucceeded:
-			return nil, invalid("%s", msgRetryDone)
+			return invalid("%s", msgRetryDone)
 		default:
-			return nil, invalid("%s", msgRetryBusy)
+			return invalid("%s", msgRetryBusy)
 		}
 	}
 	s.Notify()
-	return s.Share(ctx, postID)
+	return nil
 }
 
 // RecoverInterrupted kennzeichnet Versände, die bei einem Neustart liefen, als unklar (REQ-85-AC13).

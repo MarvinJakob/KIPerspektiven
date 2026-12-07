@@ -103,11 +103,18 @@ type Accounts struct {
 	now func() time.Time
 }
 
+// NewAccounts erzeugt den Dienst für Konten, Rollen, Profile und Sitzungen.
 func NewAccounts(db *sql.DB) *Accounts {
 	return &Accounts{db: db, q: store.New(db), now: time.Now}
 }
 
+// formatTime schreibt einen Zeitpunkt so, wie ihn die Datenbank speichert: RFC 3339 in UTC ohne
+// Sekundenbruchteile. In dieser Form entspricht der Textvergleich der Zeitfolge.
 func formatTime(t time.Time) string { return t.UTC().Format(time.RFC3339) }
+
+// isUniqueViolation meldet, ob SQLite eine Eindeutigkeitsbedingung verletzt sieht (belegte E-Mail-Adresse,
+// belegtes URL-Kürzel).
+func isUniqueViolation(err error) bool { return strings.Contains(err.Error(), "UNIQUE") }
 
 // NormalizeEmail entfernt Leerzeichen und schreibt die Adresse klein.
 func NormalizeEmail(s string) string { return strings.ToLower(strings.TrimSpace(s)) }
@@ -132,7 +139,7 @@ func validateEmail(email string) error {
 }
 
 func validatePassword(pw string) error {
-	if len([]rune(pw)) < auth.MinPasswordLength {
+	if utf8.RuneCountInString(pw) < auth.MinPasswordLength {
 		return invalid("Das Passwort muss mindestens %d Zeichen lang sein.", auth.MinPasswordLength)
 	}
 	if len(pw) > 1024 {
@@ -267,7 +274,7 @@ func (a *Accounts) CreateUser(ctx context.Context, email, password string, roles
 		Email: email, PasswordHash: hash, Role: string(roles.Legacy()), CreatedAt: formatTime(a.now()),
 	})
 	if err != nil {
-		if strings.Contains(err.Error(), "UNIQUE") {
+		if isUniqueViolation(err) {
 			return User{}, ErrEmailTaken
 		}
 		return User{}, err
@@ -336,9 +343,8 @@ func (a *Accounts) SetActive(ctx context.Context, actorID, userID int64, active 
 
 // SetRoles ersetzt die Rollen eines Kontos (REQ-64-AC1). Admins dürfen die Admin-Rolle vergeben, aber einem
 // Admin-Konto nie entziehen, auch nicht dem eigenen (REQ-64-AC3). Die Rechte gelten sofort, weil jede
-// Sitzungsprüfung die Rollen neu liest. actorID ist für Protokoll und künftige Regeln vorgesehen.
-func (a *Accounts) SetRoles(ctx context.Context, actorID, userID int64, roles Roles) (User, error) {
-	_ = actorID
+// Sitzungsprüfung die Rollen neu liest.
+func (a *Accounts) SetRoles(ctx context.Context, userID int64, roles Roles) (User, error) {
 	roles, err := checkRoles(roles)
 	if err != nil {
 		return User{}, err

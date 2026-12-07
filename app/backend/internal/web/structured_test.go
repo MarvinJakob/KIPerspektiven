@@ -184,7 +184,7 @@ func TestREQ124AC10ThemenseiteUndDimension(t *testing.T) {
 		TopicRef: service.TopicRef{Slug: "nur-englisch", Lang: service.EN, Title: "Only English"},
 		Intro:    "A short intro.", Translations: []service.Lang{service.EN},
 	}}
-	h := parseHead(t, s.topicMeta(service.DE, topic))
+	h := parseHead(t, s.topicMeta(topic))
 	ld := h.one(t, ac)
 	expectField(t, ac, ld, "@type", "WebPage")
 	expectField(t, ac, ld, "name", "Only English")
@@ -256,7 +256,7 @@ func expectAuthor(t *testing.T, ld map[string]any, lang string) {
 func TestREQ124AC2AC3BeitragOhneTitelbild(t *testing.T) {
 	s := &Site{baseURL: testBase}
 	// Beitrag liegt nur auf Deutsch vor und wird unter /en/… aufgerufen (REQ-124-AC8).
-	h := parseHead(t, s.postMeta(service.EN, testPost(service.DE, "Ein Titel", "Eine Zusammenfassung.")))
+	h := parseHead(t, s.postMeta(testPost(service.DE, "Ein Titel", "Eine Zusammenfassung.")))
 	const ac = "REQ-124-AC2"
 	ld := h.one(t, ac)
 	expectField(t, ac, ld, "@type", "BlogPosting")
@@ -287,7 +287,7 @@ func TestREQ124AC6TitelbildHatVorrang(t *testing.T) {
 	s := &Site{baseURL: testBase}
 	p := testPost(service.EN, "A title", "A summary.")
 	p.Cover = &service.Image{OGImage: "/media/abc/og.jpg"}
-	h := parseHead(t, s.postMeta(service.EN, p))
+	h := parseHead(t, s.postMeta(p))
 	const cover = testBase + "/media/abc/og.jpg"
 	for _, key := range []string{"og:image", "twitter:image"} {
 		if got := h.meta[key]; got != cover {
@@ -338,7 +338,7 @@ func TestREQ124AC9SichereAusgabe(t *testing.T) {
 	s := &Site{baseURL: testBase}
 	const title = `"Zitat" <b>fett</b> </script><script>alert(1)</script> & 'mehr' <!-- x`
 	const summary = `Kurz: </SCRIPT> "a" > b < c`
-	h := parseHead(t, s.postMeta(service.DE, testPost(service.DE, title, summary)))
+	h := parseHead(t, s.postMeta(testPost(service.DE, title, summary)))
 	const ac = "REQ-124-AC9"
 	ld := h.one(t, ac)
 	expectField(t, ac, ld, "headline", title)

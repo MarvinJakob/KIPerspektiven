@@ -1,5 +1,5 @@
-// Package web liefert die öffentliche Webseite aus und ergänzt Meta-Tags, Sitemap und robots.txt
-// (ARCHITECTURE.md, Abschnitt 6).
+// Package web liefert die öffentliche Webseite und das Redaktionsfrontend aus und ergänzt Meta-Tags, Sitemap
+// und robots.txt (ARCHITECTURE.md, Abschnitt 3).
 package web
 
 import (
@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/url"
 	"path"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -250,7 +251,7 @@ func (s *Site) resolve(r *http.Request, parts []string) (int, Meta, error) {
 		if err != nil {
 			return 0, Meta{}, err
 		}
-		return http.StatusOK, s.postMeta(lang, post), nil
+		return http.StatusOK, s.postMeta(post), nil
 	case len(rest) == 2 && rest[0] == "themen":
 		topic, err := s.svc.Topic(ctx, rest[1], lang)
 		if errors.Is(err, service.ErrNotFound) {
@@ -259,7 +260,7 @@ func (s *Site) resolve(r *http.Request, parts []string) (int, Meta, error) {
 		if err != nil {
 			return 0, Meta{}, err
 		}
-		return http.StatusOK, s.topicMeta(lang, topic), nil
+		return http.StatusOK, s.topicMeta(topic), nil
 	case len(rest) == 3 && rest[0] == "themen" && rest[1] == audit.TopicSlug && rest[2] == audit.ResultSlug:
 		// Gesamtauswertung der Selbsteinschätzung: zeigt nur die Auswahl im Browser, daher nicht indexieren.
 		m := s.staticBase(lang, "readinessResult", dimensionPath(audit.ResultSlug))
@@ -302,19 +303,10 @@ func (s *Site) alternates(langs []service.Lang, suffix string) []Alternate {
 		out = append(out, Alternate{Hreflang: string(l), Href: s.url(l, suffix)})
 	}
 	def := service.DE
-	if len(langs) > 0 && !contains(langs, service.DE) {
+	if len(langs) > 0 && !slices.Contains(langs, service.DE) {
 		def = langs[0]
 	}
 	return append(out, Alternate{Hreflang: "x-default", Href: s.url(def, suffix)})
-}
-
-func contains(ls []service.Lang, l service.Lang) bool {
-	for _, x := range ls {
-		if x == l {
-			return true
-		}
-	}
-	return false
 }
 
 func (s *Site) homeMeta(lang service.Lang) Meta {
@@ -345,7 +337,9 @@ func (s *Site) staticBase(lang service.Lang, key, suffix string) Meta {
 	}
 }
 
-func (s *Site) topicMeta(lang service.Lang, t service.TopicDetail) Meta {
+// topicMeta beschreibt eine Themenseite. Sprache und Adressen folgen der gelieferten Fassung (t.Lang), nicht
+// der aufgerufenen Sprache.
+func (s *Site) topicMeta(t service.TopicDetail) Meta {
 	suffix := "/themen/" + t.Slug
 	m := Meta{
 		// Fehlt die Übersetzung, ist die vorhandene Fassung kanonisch.
@@ -356,7 +350,9 @@ func (s *Site) topicMeta(lang service.Lang, t service.TopicDetail) Meta {
 	return s.describe(m, s.webPage(m, t.Title))
 }
 
-func (s *Site) postMeta(lang service.Lang, p service.Post) Meta {
+// postMeta beschreibt eine Beitragsseite. Sprache und Adressen folgen der gelieferten Fassung (p.Lang), nicht
+// der aufgerufenen Sprache.
+func (s *Site) postMeta(p service.Post) Meta {
 	suffix := "/blog/" + p.Slug
 	m := Meta{
 		Lang: p.Lang, Title: tabTitle(p.Title), SocialTitle: socialTitle(p.Title),

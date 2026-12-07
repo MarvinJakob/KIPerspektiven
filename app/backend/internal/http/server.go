@@ -7,7 +7,6 @@ import (
 	"os"
 	"path"
 	"path/filepath"
-	"strings"
 	"time"
 
 	"ki-web/backend/internal/audit"
@@ -47,12 +46,7 @@ type Config struct {
 
 // New baut den vollständigen HTTP-Handler aus API, Medien und Webseite.
 func New(cfg Config) http.Handler {
-	return newHandler(cfg, newAPIServer(cfg))
-}
-
-// newAPIServer baut die API-Handler. Tests im Paket ersetzen danach einzelne Abhängigkeiten, etwa login.
-func newAPIServer(cfg Config) *apiServer {
-	return &apiServer{
+	srv := &apiServer{
 		svc:           cfg.Public,
 		audit:         cfg.Audit,
 		accounts:      cfg.Accounts,
@@ -70,14 +64,11 @@ func newAPIServer(cfg Config) *apiServer {
 		consultationLimiter: auth.NewLimiter(consultationMaxRequests, consultationWindow),
 		contactLimiter:      auth.NewLimiter(contactMaxMessages, contactWindow),
 
-		login:          cfg.Accounts.Login,
 		limiter:        auth.NewLimiter(loginMaxFailures, loginWindow),
 		passwordChecks: auth.NewThrottle(passwordChecksActive, passwordChecksWaiting, passwordChecksMaxWait),
 	}
-}
 
-// newHandler verbindet die API-Handler mit Medien, Webseite und Middleware.
-func newHandler(cfg Config, srv *apiServer) http.Handler {
+	// API-Handler mit Medien, Webseite und Middleware verbinden.
 	mux := http.NewServeMux()
 	registerAPI(mux, srv, cfg.Log)
 	if cfg.MediaPath != "" {
@@ -103,7 +94,7 @@ const maxPublicWriteBytes = 4 << 10
 
 // publicWrite meldet die Pfade der öffentlichen Schreibzugriffe ohne Anmeldung.
 func publicWrite(p string) bool {
-	return p == "/api/readiness-results" || strings.HasPrefix(p, "/api/readiness-results/") || p == "/api/consultation-requests"
+	return under(p, "/api/readiness-results") || p == "/api/consultation-requests"
 }
 
 // contactPath nimmt Nachrichten der öffentlichen Kontaktseite an (Anforderung #4).
@@ -172,7 +163,7 @@ func (w *statusWriter) WriteHeader(code int) {
 }
 
 // logRequests protokolliert Methode, Pfad, Status und Dauer. IP-Adressen und Inhalte werden
-// bewusst nicht protokolliert (ARCHITECTURE.md, Abschnitt 10).
+// bewusst nicht protokolliert, damit das Protokoll keine personenbezogenen Daten enthält.
 func logRequests(log *slog.Logger, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()

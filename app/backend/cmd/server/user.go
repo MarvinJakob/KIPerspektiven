@@ -18,7 +18,7 @@ import (
 )
 
 // userCommand richtet Konten über die Kommandozeile ein. Das erste Admin-Konto entsteht so bei der
-// Inbetriebnahme (ARCHITECTURE.md, Abschnitt 4). Weitere Konten verwaltet ein Admin im Redaktionsfrontend.
+// Inbetriebnahme (app/README.md, „Benutzerverwaltung“). Weitere Konten verwaltet ein Admin im Redaktionsfrontend.
 //
 //	server user create --email admin@example.de --role admin
 func userCommand(cfg config, args []string, log *slog.Logger) error {

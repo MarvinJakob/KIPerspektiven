@@ -15,7 +15,7 @@ import (
 	"ki-web/backend/internal/service"
 )
 
-// Begrenzung der Anmeldeversuche je IP-Adresse (ARCHITECTURE.md, Abschnitt 4). Laufende Versuche zählen bei
+// Begrenzung der Anmeldeversuche je IP-Adresse (app/README.md, „Anmeldeversuche“). Laufende Versuche zählen bei
 // der Zulassung mit (Ticket #138).
 const (
 	loginMaxFailures = 10
@@ -56,7 +56,7 @@ func clientIPFrom(ctx context.Context) string {
 }
 
 // guard schützt die Redaktions-API. Die Entscheidung trifft ausschließlich das Backend
-// (ARCHITECTURE.md, Abschnitt 1):
+// (ARCHITECTURE.md, Abschnitt 4):
 //   - /api/admin/*, /api/auth/me und /api/auth/logout verlangen eine gültige Sitzung (sonst 401).
 //   - /api/profile* verlangt eine gültige Sitzung beliebiger Rolle (Ticket #64).
 //   - /api/admin-Pfade verlangen die Rolle laut Rollentabelle aus Ticket #64 (sonst 403), siehe allowed.
@@ -74,8 +74,7 @@ func unsafeMethod(m string) bool {
 
 // needsSession meldet, ob der API-Pfad eine gültige Sitzung verlangt.
 func needsSession(p string) bool {
-	return p == "/api/admin" || strings.HasPrefix(p, "/api/admin/") || p == "/api/auth/me" || p == "/api/auth/logout" ||
-		p == "/api/profile" || strings.HasPrefix(p, "/api/profile/")
+	return under(p, "/api/admin") || p == "/api/auth/me" || p == "/api/auth/logout" || under(p, "/api/profile")
 }
 
 // wrap prüft Herkunft, Sitzung, CSRF-Token und Rolle vor dem eigentlichen Handler.
@@ -100,12 +99,12 @@ func (g *guard) wrap(next http.Handler) http.Handler {
 		}
 		id, err := g.accounts.Authenticate(ctx, sessionToken(r))
 		if errors.Is(err, service.ErrUnauthenticated) {
-			writeJSONError(w, http.StatusUnauthorized, "Anmeldung erforderlich.")
+			writeJSONError(w, http.StatusUnauthorized, msgUnauthenticated)
 			return
 		}
 		if err != nil {
 			g.log.Error("sitzung prüfen", "fehler", err)
-			writeJSONError(w, http.StatusInternalServerError, "Interner Fehler.")
+			writeJSONError(w, http.StatusInternalServerError, msgInternalError)
 			return
 		}
 		if unsafeMethod(r.Method) && !auth.EqualTokens(r.Header.Get("X-CSRF-Token"), id.CSRFToken) {
@@ -212,7 +211,7 @@ func toMe(id service.Identity) api.Me {
 func (s *apiServer) Login(ctx context.Context, req api.LoginRequestObject) (api.LoginResponseObject, error) {
 	attempt, ok := s.limiter.Reserve(clientIPFrom(ctx))
 	if !ok {
-		return api.Login429JSONResponse{Message: "Zu viele Fehlversuche. Bitte in 15 Minuten erneut versuchen."}, nil
+		return api.Login429JSONResponse{Message: msgTooManyFailures}, nil
 	}
 	// Wirkt nur, wenn unten kein Ergebnis gemeldet wurde, und gibt die Reservierung auch nach einem Panic frei.
 	defer attempt.Cancel()
@@ -254,7 +253,7 @@ func (s *apiServer) checkCredentials(ctx context.Context, email, password string
 		return service.Session{}, err
 	}
 	defer s.passwordChecks.Release()
-	return s.login(ctx, email, password)
+	return s.accounts.Login(ctx, email, password)
 }
 
 // previousSessionKey trägt das Cookie einer bestehenden Sitzung zum Login-Handler.
@@ -264,7 +263,7 @@ type previousSessionKey struct{}
 func (s *apiServer) Logout(ctx context.Context, _ api.LogoutRequestObject) (api.LogoutResponseObject, error) {
 	id, ok := identityFrom(ctx)
 	if !ok {
-		return api.Logout401JSONResponse{UnauthorizedJSONResponse: api.UnauthorizedJSONResponse{Message: "Anmeldung erforderlich."}}, nil
+		return api.Logout401JSONResponse{UnauthorizedJSONResponse: api.UnauthorizedJSONResponse{Message: msgUnauthenticated}}, nil
 	}
 	if err := s.accounts.Logout(ctx, id.SessionID); err != nil {
 		return nil, err
@@ -277,7 +276,7 @@ func (s *apiServer) Logout(ctx context.Context, _ api.LogoutRequestObject) (api.
 func (s *apiServer) GetMe(ctx context.Context, _ api.GetMeRequestObject) (api.GetMeResponseObject, error) {
 	id, ok := identityFrom(ctx)
 	if !ok {
-		return api.GetMe401JSONResponse{UnauthorizedJSONResponse: api.UnauthorizedJSONResponse{Message: "Anmeldung erforderlich."}}, nil
+		return api.GetMe401JSONResponse{UnauthorizedJSONResponse: api.UnauthorizedJSONResponse{Message: msgUnauthenticated}}, nil
 	}
 	return api.GetMe200JSONResponse(toMe(id)), nil
 }

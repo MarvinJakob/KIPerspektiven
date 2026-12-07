@@ -136,7 +136,7 @@ func (s *apiServer) AdminUpdateLinkedInSettings(ctx context.Context, req api.Adm
 func (s *apiServer) AdminAuthorizeLinkedIn(ctx context.Context, _ api.AdminAuthorizeLinkedInRequestObject) (api.AdminAuthorizeLinkedInResponseObject, error) {
 	id, ok := identityFrom(ctx)
 	if !ok {
-		return api.AdminAuthorizeLinkedIn401JSONResponse{UnauthorizedJSONResponse: api.UnauthorizedJSONResponse{Message: "Anmeldung erforderlich."}}, nil
+		return api.AdminAuthorizeLinkedIn401JSONResponse{UnauthorizedJSONResponse: api.UnauthorizedJSONResponse{Message: msgUnauthenticated}}, nil
 	}
 	if s.linkedin == nil || !s.linkedin.Configured() {
 		return api.AdminAuthorizeLinkedIn422JSONResponse{UnprocessableJSONResponse: api.UnprocessableJSONResponse{
@@ -154,7 +154,7 @@ func (s *apiServer) AdminLinkedInCallback(ctx context.Context, req api.AdminLink
 	}
 	id, ok := identityFrom(ctx)
 	if !ok {
-		return api.AdminLinkedInCallback401JSONResponse{UnauthorizedJSONResponse: api.UnauthorizedJSONResponse{Message: "Anmeldung erforderlich."}}, nil
+		return api.AdminLinkedInCallback401JSONResponse{UnauthorizedJSONResponse: api.UnauthorizedJSONResponse{Message: msgUnauthenticated}}, nil
 	}
 	p := req.Params
 	if p.State == nil || !s.oauth.take(*p.State, id.UserID) {
@@ -196,7 +196,7 @@ func (s *apiServer) AdminRetryLinkedInShare(ctx context.Context, req api.AdminRe
 	} else if err != nil {
 		return nil, err
 	}
-	_, err := s.social.Retry(ctx, req.Id)
+	err := s.social.Retry(ctx, req.Id)
 	var verr *service.ValidationError
 	switch {
 	case errors.As(err, &verr):

@@ -70,7 +70,7 @@ func (s *apiServer) AdminUpdateUser(ctx context.Context, req api.AdminUpdateUser
 		err error
 	)
 	if req.Body.Roles != nil {
-		u, err = s.accounts.SetRoles(ctx, actor.UserID, req.Id, fromRolesAPI(*req.Body.Roles))
+		u, err = s.accounts.SetRoles(ctx, req.Id, fromRolesAPI(*req.Body.Roles))
 	}
 	if err == nil && req.Body.Active != nil {
 		u, err = s.accounts.SetActive(ctx, actor.UserID, req.Id, *req.Body.Active)

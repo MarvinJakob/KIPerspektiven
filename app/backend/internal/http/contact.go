@@ -10,8 +10,8 @@ import (
 )
 
 // Handler der Kontaktseite (Anforderung #4). Den öffentlichen Schreibzugriff prüft guard auf die Herkunft,
-// limitBody begrenzt seinen Anfragetext (maxContactBytes). /api/admin/contact-messages verlangt wie alle
-// Redaktionspfade eine Sitzung mit Redaktionsrolle.
+// limitBody begrenzt seinen Anfragetext (maxContactBytes). /api/admin/contact-messages verlangt eine Sitzung mit
+// Rolle marketing oder admin, zum Lesen wie zum Löschen einzelner Nachrichten (Tickets #64 und #90, siehe allowed).
 
 // Begrenzung angenommener Nachrichten je IP-Adresse. Sie bremst massenhaftes Einliefern, lässt aber reguläre
 // Nutzung und mehrere Läufe der Fidelity-Suite pro Stunde (je Lauf bis zu zehn Nachrichten) zu.
@@ -44,7 +44,7 @@ func (s *apiServer) SendContactMessage(ctx context.Context, req api.SendContactM
 		return nil, err
 	}
 	attempt.Count()
-	// Ohne Inhalte: Das Protokoll enthält keine personenbezogenen Daten (ARCHITECTURE.md, Abschnitt 10).
+	// Ohne Inhalte: Das Protokoll enthält keine personenbezogenen Daten.
 	s.log.Info("kontaktnachricht eingegangen")
 	return api.SendContactMessage204Response{}, nil
 }
@@ -73,7 +73,7 @@ func (s *apiServer) AdminDeleteContactMessage(ctx context.Context, req api.Admin
 	if err != nil {
 		return nil, err
 	}
-	// Nur die ID: Das Protokoll enthält keine personenbezogenen Daten (ARCHITECTURE.md, Abschnitt 10).
+	// Nur die ID: Das Protokoll enthält keine personenbezogenen Daten.
 	s.log.Info("kontaktnachricht gelöscht", "id", req.Id)
 	return api.AdminDeleteContactMessage204Response{}, nil
 }

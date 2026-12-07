@@ -150,6 +150,11 @@ func marshalArticleText(text api.ArticleText) (string, error) {
 	return string(b), err
 }
 
+// SaveArticle legt einen Themenartikel an (id nil) oder speichert ihn. Beide Fassungen werden geprüft; die
+// englische ist optional. Autor ist input.AuthorId, sonst beim Anlegen actor und beim Speichern der bisherige
+// Autor; ein neu gesetzter Autor muss aktiv sein und Beiträge bearbeiten dürfen. Der Stand (Updated) ist das
+// Datum der letzten inhaltlichen Änderung in deutscher Ortszeit: Er bleibt bei unverändertem Inhalt erhalten,
+// auch bei einem Statuswechsel (REQ-136-AC5, REQ-136-AC15). Ein unbekannter Artikel ergibt ErrNotFound.
 func (e *Editorial) SaveArticle(ctx context.Context, id *int64, actor int64, input api.ArticleInput) (api.EditorArticle, error) {
 	var result api.EditorArticle
 	if !input.Status.Valid() {
@@ -241,9 +246,13 @@ func loadArticle(ctx context.Context, q *store.Queries, id int64) (api.EditorArt
 	return out, err
 }
 
+// Article liefert einen Themenartikel mit beiden Fassungen für die Redaktion, auch als Entwurf. Gibt es ihn
+// nicht, liefert es ErrNotFound.
 func (e *Editorial) Article(ctx context.Context, id int64) (api.EditorArticle, error) {
 	return loadArticle(ctx, e.q, id)
 }
+
+// DeleteArticle löscht einen Themenartikel endgültig. Gibt es ihn nicht, liefert es ErrNotFound.
 func (e *Editorial) DeleteArticle(ctx context.Context, id int64) error {
 	n, err := e.q.DeleteArticle(ctx, id)
 	if err == nil && n == 0 {
@@ -268,12 +277,21 @@ func articleSummaries(ctx context.Context, q store.Querier, lang Lang, editorial
 	}
 	return out, nil
 }
+
+// Articles liefert alle Themenartikel für die Redaktion, auch Entwürfe, neueste zuerst, mit deutschem Titel
+// und Status.
 func (e *Editorial) Articles(ctx context.Context) (api.ArticleList, error) {
 	return articleSummaries(ctx, e.q, DE, true)
 }
+
+// Articles liefert die veröffentlichten Themenartikel ohne Themenadresse, neueste zuerst. Titel und Untertitel
+// kommen aus der englischen Fassung, wenn sie gewünscht und vorhanden ist, sonst aus der deutschen.
 func (p *Public) Articles(ctx context.Context, lang Lang) (api.ArticleList, error) {
 	return articleSummaries(ctx, p.q, lang, false)
 }
+
+// Article liefert einen veröffentlichten Themenartikel in der gewünschten Sprache, ohne englische Fassung die
+// deutsche. Entwürfe und unbekannte Artikel ergeben ErrNotFound.
 func (p *Public) Article(ctx context.Context, id int64, lang Lang) (api.PublishedArticle, error) {
 	row, err := p.q.GetPublishedArticle(ctx, id)
 	if err != nil {
@@ -368,14 +386,9 @@ func (p *Public) TopicArticle(ctx context.Context, slug string, lang Lang) (api.
 	return p.Article(ctx, id, lang)
 }
 
-// articleZone (Europe/Berlin) ist die Zeitzone für den Stand der Themenartikel; die Zeitzonendaten sind eingebettet (statistics.go).
-var articleZone = func() *time.Location {
-	loc, err := time.LoadLocation("Europe/Berlin")
-	if err != nil {
-		panic(err)
-	}
-	return loc
-}()
+// articleZone ist die Zeitzone für den Stand der Themenartikel: deutsche Ortszeit wie in der Statistik
+// (StatsZone, Europe/Berlin; die Zeitzonendaten sind eingebettet, siehe statistics.go).
+var articleZone = StatsZone
 
 // topicArticles enthält die Fassungen der einmalig angelegten Artikel: die beiden Artikel, die bis Ticket #136 im
 // Quellcode der Webseite lagen, und den Entwurf „Fidelity Tests“ (#147).
