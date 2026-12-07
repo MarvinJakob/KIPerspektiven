@@ -48,6 +48,7 @@ export const de = {
   fallbackPost: 'Dieser Beitrag liegt nicht auf Deutsch vor. Du liest die Fassung auf {{language}}.',
   fallbackTopic: 'Dieses Thema liegt nicht auf Deutsch vor. Du liest die Fassung auf {{language}}.',
   related: 'Mehr zum Thema {{topic}}',
+  toTopic: 'Zum Thema',
   notFound: {
     title: 'Seite nicht gefunden',
     text: 'Diese Seite gibt es nicht oder sie ist nicht öffentlich.',

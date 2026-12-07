@@ -50,6 +50,7 @@ export const en: Messages = {
   fallbackPost: 'This article is not available in English. You are reading the {{language}} version.',
   fallbackTopic: 'This topic is not available in English. You are reading the {{language}} version.',
   related: 'More on {{topic}}',
+  toTopic: 'View topic',
   notFound: {
     title: 'Page not found',
     text: 'This page does not exist or is not public.',
