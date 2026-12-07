@@ -23,4 +23,5 @@ renovate.json
 **/*.test.tsx
 **/*_test.go
 **/testdata
+backend/internal/store/storetest
 **/vitest.config.ts

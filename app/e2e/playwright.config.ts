@@ -1,7 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 
 /**
- * Akzeptanztests der Anforderungen #16 bis #28 (AGENTS.md, Abschnitt 2).
+ * Fidelity-Tests der Features der Seite (AGENTS.md, Abschnitt 2; Zuordnung in app/docs/testbestand.md).
  *
  * Die Tests laufen gegen die gebaute Anwendung mit Testdaten (DEV_SEED=true) und echtem Backend.
  * - CI: Das Merge Gate startet das geprüfte Image und setzt E2E_BASE_URL.
