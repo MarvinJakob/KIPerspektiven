@@ -1,5 +1,6 @@
 import type { Lang } from './lang';
 
+// Markdown-Inhalte der Themenseiten aus content/topics/<slug>.<sprache>.md (Ticket #80), zur Bauzeit eingebunden.
 const documents = import.meta.glob<string>('../content/topics/*.md', {
   eager: true,
   query: '?raw',
@@ -18,6 +19,10 @@ function readDocument(slug: string, lang: Lang) {
   };
 }
 
+/**
+ * Markdown-Inhalt einer Themenseite. Fehlt die Fassung der Sprache oder ist sie leer, gilt der deutsche Text
+ * (lang 'de'); der Untertitel der angefragten Fassung hat Vorrang. `undefined` ohne deutschen Inhalt.
+ */
 export function getTopicContent(slug: string, lang: Lang) {
   const requested = readDocument(slug, lang);
   const content = requested?.body ? requested : readDocument(slug, 'de');

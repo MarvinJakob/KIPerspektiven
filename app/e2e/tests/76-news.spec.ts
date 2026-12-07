@@ -2,7 +2,7 @@
 import { expect, fullText, test, uid } from '../support/fixtures';
 
 // Anforderung #76: Öffentlichen Blog in „News“ umbenennen.
-// Sollwerte aus Ticket #76; Unit-Tests: app/frontend/src/i18n/news.test.tsx, app/backend/internal/web/meta_test.go.
+// Sollwerte aus Ticket #76; Unit-Tests: app/backend/internal/web/meta_test.go.
 const BACK = { de: 'Zurück zu News', en: 'Back to News' } as const;
 // Die Form des Tab-Titels legt seit Anforderung #108 REQ-108-AC1 fest; der Seitenname bleibt „News“.
 const TITLE = 'KI Perspektiven News';

@@ -1,6 +1,7 @@
 /**
  * Zulässige Linkziele in Themenartikeln (REQ-136-AC9): Adressen mit https://, http:// oder mailto: sowie Pfade der
  * eigenen Webseite, die mit / beginnen. Liefert die bereinigte Adresse oder null. Das Backend prüft dieselbe Regel.
+ * Gleichlautend, bis auf das Kürzen von Leerraum, in app/frontend/src/lib/articleText.ts (safeHref).
  */
 export function normalizeHref(input: string): string | null {
   const href = input.trim();

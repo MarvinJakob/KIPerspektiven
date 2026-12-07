@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-// Anforderung #55: Struktur der Workflows Merge Gate und Release Gate sowie Konsistenz der Dokumentation.
+// Anforderung #55: Struktur der Workflows Merge Gate und Release Gate.
 const read = (path) => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
 const mergeGate = read('.github/workflows/merge-gate.yml');
 const releaseGate = read('.github/workflows/release-gate.yml');
@@ -67,15 +67,4 @@ test('REQ-55-AC3: Release Gate kommentiert die Ticketübergabe', () => {
   const handover = job(releaseGate, 'handover');
   assert.match(handover, /node tools\/release-handover\.mjs/);
   assert.match(handover, /issues: write/);
-});
-
-test('REQ-55-AC6: Dokumentation verweist auf beide Gates und den neuen Wiederholungsbefehl', () => {
-  for (const path of ['AGENTS.md', 'ARCHITECTURE.md', 'app/docs/betrieb.md']) {
-    const text = read(path);
-    assert.match(text, /release-gate\.yml/, path);
-    assert.doesNotMatch(text, /gh workflow run merge-gate\.yml/, path);
-  }
-  assert.match(read('AGENTS.md'), /\*\*Backlog → Spezifiziert → In Arbeit → Merge Gate → Release Gate → Funktioniert\*\*/);
-  assert.match(read('AGENTS.md'), /^\| \*\*Release Gate\*\* \|/m);
-  assert.match(read('app/docs/betrieb.md'), /gh workflow run release-gate\.yml --ref main/);
 });

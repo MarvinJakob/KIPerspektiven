@@ -3,7 +3,7 @@ import { EditorContent, useEditor, useEditorState, type Editor } from '@tiptap/r
 import { Selection } from '@tiptap/pm/state';
 import type { ResolvedPos } from '@tiptap/pm/model';
 import StarterKit from '@tiptap/starter-kit';
-import { client, unwrap } from '../api/client';
+import { client, fileBody, unwrap } from '../api/client';
 import type { components } from '../api/schema';
 import { blocksToDoc, docToBlocks, type DocNode } from '../lib/articleDoc';
 import { HREF_HINT, normalizeHref } from '../lib/links';
@@ -24,6 +24,11 @@ const ELEMENTS = [
 const TOP_ONLY = new Set(['section', 'conclusion', 'outline']);
 /** Elemente mit einem Ziel statt eines Links im Text. */
 const TARGET_NODES = ['related', 'cta'];
+
+/** Eigenschaften der Schreibfläche; die Klasse folgt dem Layout der Sprachfassung. */
+const editorProps = (layout: ArticleLayout) => ({
+  attributes: { 'aria-label': 'Artikelinhalt', 'aria-multiline': 'true', class: `article-doc article-doc--${layout}` },
+});
 
 const extensions = [
   StarterKit.configure({
@@ -152,12 +157,12 @@ export function ArticleEditor({ blocks, layout, onChange, onBusy }: {
   const editor = useEditor({
     extensions,
     content: blocksToDoc(blocks),
-    editorProps: { attributes: { 'aria-label': 'Artikelinhalt', 'aria-multiline': 'true', class: `article-doc article-doc--${layout}` } },
+    editorProps: editorProps(layout),
     onUpdate: ({ editor: e }) => changed.current(docToBlocks(e.getJSON() as DocNode)),
   });
 
   useEffect(() => {
-    editor.setOptions({ editorProps: { attributes: { 'aria-label': 'Artikelinhalt', 'aria-multiline': 'true', class: `article-doc article-doc--${layout}` } } });
+    editor.setOptions({ editorProps: editorProps(layout) });
   }, [editor, layout]);
 
   const state = useEditorState({
@@ -202,14 +207,7 @@ export function ArticleEditor({ blocks, layout, onChange, onBusy }: {
     setUploadError('');
     onBusy(true);
     try {
-      const image = await unwrap(client.PUT('/api/admin/articles/media', {
-        body: { file: picked.name },
-        bodySerializer: () => {
-          const data = new FormData();
-          data.append('file', picked);
-          return data;
-        },
-      }));
+      const image = await unwrap(client.PUT('/api/admin/articles/media', fileBody(picked)));
       insertElement(editor, { type: 'image', attrs: { src: image.src, width: image.width ?? null, height: image.height ?? null } });
     } catch (err) {
       setUploadError(err instanceof Error ? err.message : 'Das Bild konnte nicht hochgeladen werden.');

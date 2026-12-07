@@ -36,7 +36,8 @@ interface ProfileContent {
 export const PROFILE_MAIL = 'mail@marvinjakob.de';
 
 // Inhalte nach content/Persona.md (Ticket #124). Die deutschen Texte sind wortgleich, nur „ - “ ist als
-// Gedankenstrich „ – “ gesetzt; profile.test.tsx prüft die Übereinstimmung. Persona.md nennt für den Kontakt nur
+// Gedankenstrich „ – “ gesetzt. Die Übereinstimmung mit Persona.md wird nicht automatisch geprüft; bei Änderungen
+// von Hand abgleichen. Persona.md nennt für den Kontakt nur
 // „LinkedIn“ und „Mail“: Das LinkedIn-Ziel stammt aus Ticket #123, die Mailadresse aus dem Impressum.
 // Die Beschreibung steht gleichlautend in backend/internal/web/meta.go.
 export const profile: Record<Lang, ProfileContent> = {

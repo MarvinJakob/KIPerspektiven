@@ -7,7 +7,7 @@ import imprintEn from '../content/legal/impressum.en.md?raw';
 import privacyDe from '../content/legal/datenschutz.de.md?raw';
 import privacyEn from '../content/legal/datenschutz.en.md?raw';
 
-// Impressum und Datenschutzerklärung liegen als Markdown je Sprache im Repository (ARCHITECTURE.md, Abschnitt 3).
+// Impressum und Datenschutzerklärung liegen als Markdown je Sprache im Repository (content/legal).
 const TEXTS: Record<'imprint' | 'privacy', Record<Lang, string>> = {
   imprint: { de: imprintDe, en: imprintEn },
   privacy: { de: privacyDe, en: privacyEn },

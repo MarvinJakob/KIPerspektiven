@@ -32,7 +32,7 @@ Gezählt mit `wc -w` über die Markdown-Datei.
 ## Tests und Freigabe
 
 Die Tests prüfen seit #128 nur noch, ob jede rechtlich notwendige Angabe genannt ist (P1 bis P14 im Ticket):
-`frontend/src/content/legal/datenschutz.test.ts` je Angabe und Sprache, `e2e/tests/74-datenschutz.spec.ts` über
+`e2e/tests/74-datenschutz.spec.ts` je Angabe und Sprache über
 die ausgelieferte Seite. Sollwerte zu Aufbau, Reihenfolge, Wortzahl und Wortlaut sind entfallen. Ebenso entfällt
 der Abgleich mit einem freigegebenen SHA-256-Wert: Die Datei `datenschutz.freigabe.json` ist entfernt, eine
 Textänderung braucht technisch keine neue Freigabe mehr. Die Freigaben weiter unten gelten für ihre Fassungen.

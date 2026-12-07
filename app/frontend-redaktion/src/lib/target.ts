@@ -10,7 +10,10 @@ export function safeTarget(value: string | null): string | null {
   return value;
 }
 
-/** Lädt eine Seite außerhalb des Redaktionsfrontends. Als Objekt, damit Tests es ersetzen können. */
+/**
+ * Lädt eine Seite außerhalb des Redaktionsfrontends. Als Objekt gekapselt, damit sich der Seitenwechsel in Tests
+ * ersetzen lässt (derzeit ungenutzt).
+ */
 export const page = {
   open(url: string) {
     window.location.assign(url);

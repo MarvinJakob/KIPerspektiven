@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Design-Tokens (siehe Design.md, Abschnitt 4)
+   Design-Tokens der Redaktion (eigene Gestaltung, unabhängig vom Ninja-Design der Webseite)
    ========================================================================== */
 :root {
   --font-text: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", Inter, Roboto, "Helvetica Neue", Arial, sans-serif;
@@ -28,9 +28,6 @@
   --note-bg: rgba(10, 95, 214, .08);
   --shadow-card: 0 1px 2px rgba(13, 19, 32, .04), 0 8px 24px -12px rgba(13, 19, 32, .18);
   --shadow-card-hover: 0 2px 4px rgba(13, 19, 32, .06), 0 22px 44px -18px rgba(13, 19, 32, .32);
-  --blob-1: rgba(99, 102, 241, .36);
-  --blob-2: rgba(20, 184, 166, .28);
-  --blob-3: rgba(249, 115, 22, .24);
   --thumb: #ffffff;
   --field: rgba(255, 255, 255, .8);
 
@@ -54,7 +51,6 @@
   --accent: #5ea3ff; --accent-text: #06101f; --note-bg: rgba(94,163,255,.12);
   --shadow-card: 0 1px 2px rgba(0,0,0,.3), 0 8px 24px -12px rgba(0,0,0,.6);
   --shadow-card-hover: 0 2px 4px rgba(0,0,0,.35), 0 22px 44px -18px rgba(0,0,0,.75);
-  --blob-1: rgba(99,102,241,.26); --blob-2: rgba(20,184,166,.18); --blob-3: rgba(249,115,22,.14);
   --thumb: rgba(255,255,255,.18); --field: rgba(255,255,255,.06);
   --glass-tint: rgba(28,32,42,.48); --glass-tint-strong: rgba(28,32,42,.74);
   --glass-edge: rgba(255,255,255,.14); --glass-rim: rgba(255,255,255,.26);
@@ -98,18 +94,8 @@ svg { display: block; }
 .container { width: min(1120px, 100% - 32px); margin-inline: auto; }
 .section { margin-top: clamp(64px, 8vw, 104px); }
 
-/* Ebene 0: Hintergrund */
-.ambient { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
-.blob { position: absolute; width: 70vmax; height: 70vmax; border-radius: 50%; }
-.b1 { top: -32vmax; left: -22vmax; background: radial-gradient(closest-side, var(--blob-1), transparent); animation: drift1 38s ease-in-out infinite alternate; }
-.b2 { top: 6vmax; right: -34vmax; background: radial-gradient(closest-side, var(--blob-2), transparent); animation: drift2 46s ease-in-out infinite alternate; }
-.b3 { bottom: -44vmax; left: 8vmax; background: radial-gradient(closest-side, var(--blob-3), transparent); animation: drift3 52s ease-in-out infinite alternate; }
-@keyframes drift1 { to { transform: translate(10vmax, 8vmax); } }
-@keyframes drift2 { to { transform: translate(-12vmax, 10vmax); } }
-@keyframes drift3 { to { transform: translate(8vmax, -10vmax); } }
-
 /* ==========================================================================
-   Liquid Glass (siehe Design.md, Abschnitt 5)
+   Liquid Glass
    ========================================================================== */
 .glass {
   position: relative;
@@ -122,31 +108,10 @@ svg { display: block; }
   border: 1px solid var(--glass-edge);
   box-shadow: inset 0 1px 0 var(--glass-rim), inset 0 -1px 0 rgba(255,255,255,.08), var(--glass-shadow);
 }
-/* Clear-Variante: nur über bildstarken Flächen, mit Abdunklung darunter */
-.glass--clear {
-  --glass-hl-color: rgba(255,255,255,.35);
-  --glass-sheen: linear-gradient(135deg, rgba(255,255,255,.32) 0%, rgba(255,255,255,0) 40%, rgba(255,255,255,0) 65%, rgba(255,255,255,.12) 100%);
-  background-color: rgba(255,255,255,.14);
-  -webkit-backdrop-filter: blur(10px) saturate(170%);
-  backdrop-filter: blur(10px) saturate(170%);
-  border-color: rgba(255,255,255,.35);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.5), 0 10px 28px -12px rgba(0,0,0,.45);
-  color: #fff;
-}
 .glass--strong { background-color: var(--glass-tint-strong); }
 
 .press { transition: transform var(--dur-fast) var(--ease-spring), background-color var(--dur-fast) ease, opacity var(--dur-fast) ease; }
 .press:active:not(:disabled) { transform: scale(.95); }
-
-/* Scroll-Kante nur tönen: Ein Backdrop-Blur würde den vorbeiscrollenden Text verwischen (#72). */
-.scroll-edge {
-  position: fixed; top: 0; left: 0; right: 0; height: 120px; z-index: 40; pointer-events: none;
-  background: linear-gradient(to bottom, color-mix(in srgb, var(--bg) 70%, transparent), transparent);
-  -webkit-mask-image: linear-gradient(to bottom, #000 35%, transparent);
-  mask-image: linear-gradient(to bottom, #000 35%, transparent);
-  opacity: 0; transition: opacity var(--dur-base) ease;
-}
-.is-scrolled .scroll-edge { opacity: 1; }
 
 .brand {
   display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 16px 0 6px;
@@ -159,18 +124,13 @@ svg { display: block; }
   background: conic-gradient(from 210deg, #6366f1, #14b8a6, #f97316, #6366f1);
   box-shadow: inset 0 0 0 2px rgba(255,255,255,.55), inset 0 -6px 12px rgba(0,0,0,.18), inset 0 6px 10px rgba(255,255,255,.35);
 }
-.nav-main { display: flex; align-items: center; gap: 2px; margin-inline: auto; }
-.nav-topics { position: relative; }
 .nav-btn {
   display: inline-flex; align-items: center; gap: 6px; height: 48px; padding: 0 16px;
   border: 0; border-radius: var(--radius-pill); background: transparent;
   font-size: .9375rem; font-weight: 600; text-decoration: none; cursor: pointer; white-space: nowrap;
 }
 .nav-btn:hover { background: var(--fill); }
-.nav-btn[aria-expanded="true"], .nav-btn[aria-current="page"], .nav-btn.is-active { background: var(--fill-active); }
-.chev { width: 16px; height: 16px; transition: transform var(--dur-base) var(--ease-spring); }
-[aria-expanded="true"] .chev { transform: rotate(180deg); }
-.nav-actions { display: flex; align-items: center; gap: 6px; }
+.nav-btn[aria-expanded="true"], .nav-btn[aria-current="page"] { background: var(--fill-active); }
 .icon-btn {
   width: 44px; height: 44px; flex: none; display: grid; place-items: center;
   border: 0; border-radius: 50%; background: transparent; cursor: pointer;
@@ -191,7 +151,7 @@ svg { display: block; }
 .btn-secondary:hover { background: var(--fill-active); }
 
 /* ==========================================================================
-   Redaktion (Design.md, Abschnitt 7 „Redaktionssystem“): Arbeitsbereich ist opaker Inhalt,
+   Redaktion: Arbeitsbereich ist opaker Inhalt,
    nur Kopfzeile und Werkzeugleiste sind Glas.
    ========================================================================== */
 .btn:disabled { opacity: .5; cursor: default; }
@@ -352,7 +312,7 @@ fieldset.field { margin: 0; padding: 0; border: 0; }
 .check { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; font-size: .9375rem; font-weight: 600; color: var(--text); cursor: pointer; }
 .check input { width: 20px; height: 20px; min-height: 0; accent-color: var(--accent); }
 .field .check { color: var(--text); }
-/* Werkzeugleiste schwebt als Glas-Kapsel über dem Inhalt (Design.md, Redaktionssystem) */
+/* Werkzeugleiste schwebt als Glas-Kapsel über dem Inhalt */
 .toolbar {
   position: sticky; bottom: max(16px, env(safe-area-inset-bottom)); z-index: 40;
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
@@ -440,19 +400,16 @@ fieldset.field { margin: 0; padding: 0; border: 0; }
    ========================================================================== */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .glass { background-color: var(--glass-tint-strong); }
-  .glass--clear { background-color: rgba(10, 12, 18, .62); }
 }
 @media (prefers-contrast: more) {
   .glass:not(.glass--clear) { background-color: var(--glass-tint-strong); border-color: var(--border-strong); }
 }
 @media (prefers-reduced-transparency: reduce) {
   .glass { background-color: var(--surface); background-image: none; -webkit-backdrop-filter: none; backdrop-filter: none; border-color: var(--border-strong); }
-  .glass--clear { background-color: rgba(10, 12, 18, .82); }
 }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; scroll-behavior: auto !important; }
-  .blob { animation: none; }
 }
 @media (forced-colors: active) {
   .glass { background: Canvas; border: 1px solid CanvasText; -webkit-backdrop-filter: none; backdrop-filter: none; }

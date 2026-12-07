@@ -6,6 +6,7 @@ type ArticleText = components['schemas']['ArticleText'];
 /**
  * Zulässige Linkziele in Themenartikeln (REQ-136-AC9): https, http, mailto und Pfade der eigenen Webseite.
  * Das Backend prüft dieselbe Regel beim Speichern; die Darstellung gibt andere Ziele nicht als Link aus.
+ * Gleichlautend, bis auf das Kürzen von Leerraum, in app/frontend-redaktion/src/lib/links.ts (normalizeHref).
  */
 export function safeHref(href: string): string | null {
   if (!href || /\s/.test(href)) return null;

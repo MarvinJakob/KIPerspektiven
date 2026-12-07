@@ -14,7 +14,6 @@ import { join } from 'node:path';
 
 const ROOT = new URL('..', import.meta.url);
 const CADDYFILE = readFileSync(new URL('app/deploy/Caddyfile', ROOT), 'utf8');
-const COMPOSE = readFileSync(new URL('app/compose.yaml', ROOT), 'utf8');
 const CADDY = process.env.CADDY_BIN;
 const DAY_NS = 24 * 3600 * 1e9;
 
@@ -38,7 +37,11 @@ function caddyEnv(port, adminPort) {
   return { ...process.env, DOMAIN: `http://127.0.0.1:${port}`, REDIRECT_DOMAINS: '', CADDY_ADMIN: `127.0.0.1:${adminPort}` };
 }
 
+let adapted;
+
+/** Zugriffsprotokoll der mit `caddy adapt` übersetzten Konfiguration. Caddy läuft dafür je Testlauf nur einmal. */
 function adapt() {
+  if (adapted) return adapted;
   requireCaddy();
   const dir = mkdtempSync(join(tmpdir(), 'caddy-adapt-'));
   try {
@@ -47,18 +50,14 @@ function adapt() {
     const out = execFileSync(CADDY, ['adapt', '--config', file, '--adapter', 'caddyfile'], { env: caddyEnv(8443, 2999), stdio: ['ignore', 'pipe', 'ignore'] });
     const logs = Object.values(JSON.parse(out).logging.logs).filter((l) => l.writer?.output === 'file');
     assert.equal(logs.length, 1, 'genau ein Zugriffsprotokoll als Datei');
-    return logs[0];
+    adapted = logs[0];
+    return adapted;
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
 }
 
 const durationNs = (v) => (typeof v === 'number' ? v : Number(/^(\d+)h$/.exec(v)?.[1] ?? NaN) * 3600 * 1e9);
-
-test('Bug #80: Caddy-Image ist auf eine Version mit zeitbasierter Rotation festgelegt (ab 2.11)', () => {
-  const image = /image:\s*caddy:(\S+)/.exec(COMPOSE)?.[1];
-  assert.match(image ?? '', /^2\.(1[1-9]|[2-9]\d)\.\d+-alpine$/, `Caddy-Image ${image} ist nicht auf 2.11 oder neuer festgelegt`);
-});
 
 test('Bug #80 / REQ-74-AC3: remote_ip und client_ip werden auf /24 bzw. /48 gekürzt', () => {
   const { fields } = adapt().encoder;

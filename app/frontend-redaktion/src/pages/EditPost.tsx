@@ -3,7 +3,6 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { ApiError, useMe } from '../api/client';
 import {
   LANGS,
-  LANG_NAMES,
   useAuthors,
   usePostAction,
   useEditorPost,
@@ -15,6 +14,7 @@ import {
 import { Loading, Page } from '../components/Layout';
 import { StatusBadge, formatDate, formatWithZone, resolveLocalInput, toLocalInput } from '../components/PostParts';
 
+import { LANG_NAMES } from '../lib/format';
 import { AMBIGUOUS, NONEXISTENT, coverProblem, hasText, toForm, toInput, type Form } from '../lib/postForm';
 import { canRetry, shareLabel } from '../lib/linkedin';
 
@@ -143,6 +143,9 @@ function Editor({ post }: { post?: EditorPost }) {
     }
   };
 
+  // Gespeicherter Stand des geöffneten Beitrags: Ungespeicherte Änderungen werden vor einer weiteren Aktion gespeichert.
+  const savedPost = async () => (dirty ? action.mutateAsync({ kind: 'save', id: post!.id, input: toInput(form) }) : post!);
+
   // Speichert eine geänderte Autorenzuordnung nach den Texten (eigener Endpunkt, Ticket #64).
   const applyAuthor = (target: EditorPost) =>
     author === authorValue(target)
@@ -204,11 +207,7 @@ function Editor({ post }: { post?: EditorPost }) {
     }
     const at = iso;
     return run(
-      async () => {
-        let target = post!;
-        if (dirty) target = await action.mutateAsync({ kind: 'save', id: target.id, input: toInput(form) });
-        return action.mutateAsync({ kind: 'schedule', id: target.id, publishAt: at });
-      },
+      async () => action.mutateAsync({ kind: 'schedule', id: (await savedPost()).id, publishAt: at }),
       { text: `Geplant: Der Beitrag erscheint am ${formatWithZone(at)} automatisch auf der Webseite.` },
     );
   };
@@ -224,11 +223,7 @@ function Editor({ post }: { post?: EditorPost }) {
     }
     const replacing = Boolean(post?.cover);
     return run(
-      async () => {
-        let target = post!;
-        if (dirty) target = await action.mutateAsync({ kind: 'save', id: target.id, input: toInput(form) });
-        return action.mutateAsync({ kind: 'setCover', id: target.id, file });
-      },
+      async () => action.mutateAsync({ kind: 'setCover', id: (await savedPost()).id, file }),
       {
         text: replacing
           ? 'Titelbild ersetzt. Die Alternativtexte bleiben erhalten, bitte prüfen Sie, ob sie noch passen.'
@@ -239,11 +234,7 @@ function Editor({ post }: { post?: EditorPost }) {
 
   const removeCover = () =>
     run(
-      async () => {
-        let target = post!;
-        if (dirty) target = await action.mutateAsync({ kind: 'save', id: target.id, input: toInput(form) });
-        return action.mutateAsync({ kind: 'removeCover', id: target.id });
-      },
+      async () => action.mutateAsync({ kind: 'removeCover', id: (await savedPost()).id }),
       { text: 'Titelbild entfernt. Die Beitragsseite zeigt wieder die Themengrafik.' },
     );
 

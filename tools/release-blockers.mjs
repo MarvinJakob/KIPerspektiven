@@ -1,13 +1,25 @@
+// Release-Blockerprüfung vor der Installation (AGENTS.md, Abschnitt 7 Nr. 3). Läuft im Release Gate mit
+// GITHUB_REPOSITORY, RELEASE_TREE (Git-Tree des auszuliefernden Commits) und GH_TOKEN.
+//
+// Jedes offene Ticket mit Label release-blocker braucht einen unveränderten Kommentar eines Kontos mit Schreibrecht
+// mit der Zeile „Release-Nachweis: <Artefakt-URL>“: jünger als das letzte Wiedereröffnen bzw. Setzen des Labels,
+// Artefakt release-<tree>-<versuch> unverfallen und aus einem Merge-Gate-Lauf mit erfolgreichem Job „Merge Gate“.
+// Fehlt ein gültiger Nachweis oder scheitert eine Abfrage, endet der Aufruf mit Fehler und die Installation unterbleibt.
 import { pathToFileURL } from 'node:url';
 
 const workflow = '.github/workflows/merge-gate.yml';
 const digest = /^[a-f0-9]{40}$/;
 
+/** Ob das Artefakt den Nachweis für genau diesen Git-Tree aus genau diesem Lauf trägt und noch nicht verfallen ist. */
 export function matchesEvidence(artifact, tree, runId) {
   return digest.test(tree) && artifact.expired === false && artifact.workflow_run?.id === runId
     && new RegExp('^release-' + tree + '-[1-9][0-9]*$').test(artifact.name);
 }
 
+/**
+ * Prüft alle offenen Release-Blocker des Repositorys für den Git-Tree. Wirft beim ersten Blocker ohne gültigen
+ * Nachweis und bei jeder fehlgeschlagenen GitHub-Abfrage. `baseURL` ersetzen nur Tests.
+ */
 export async function checkRelease({repository, tree, token, baseURL = 'https://api.github.com'}) {
   if (!token || !digest.test(tree) || !/^[\w.-]+\/[\w.-]+$/.test(repository)) throw Error('Ungültiger Freigabestand.');
   const root = baseURL + '/repos/' + repository + '/';

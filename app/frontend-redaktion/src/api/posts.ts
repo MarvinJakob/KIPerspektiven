@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { client, unwrap } from './client';
+import { client, fileBody, unwrap } from './client';
 import type { components } from './schema';
 import { sharing } from '../lib/linkedin';
 
@@ -8,10 +8,8 @@ export type EditorPostSummary = components['schemas']['EditorPostSummary'];
 export type PostInput = components['schemas']['PostInput'];
 export type PostText = components['schemas']['PostText'];
 export type Lang = components['schemas']['Lang'];
-export type Topic = components['schemas']['Topic'];
 
 export const LANGS: Lang[] = ['de', 'en'];
-export const LANG_NAMES: Record<Lang, string> = { de: 'Deutsch', en: 'Englisch' };
 
 const POSTS_KEY = ['admin', 'posts'] as const;
 const postKey = (id: number) => ['admin', 'post', id] as const;
@@ -51,7 +49,7 @@ export const useEditorPost = (id: number | undefined) =>
     refetchOnWindowFocus: true,
   });
 
-/** Themen für die Zuordnung. Die drei Startthemen kommen aus der öffentlichen API. */
+/** Themen für die Zuordnung aus der öffentlichen API (deutsche Bezeichnungen). */
 export const useTopics = () =>
   useQuery({
     queryKey: ['topics', 'de'],
@@ -86,18 +84,8 @@ export const usePostAction = () => {
         case 'unschedule':
           return unwrap(client.DELETE('/api/admin/posts/{id}/schedule', { params: { path: { id: a.id } } }));
         case 'setCover':
-          // Titelbild als multipart/form-data (Ticket #25). Den Content-Type mit Boundary setzt der Browser.
-          return unwrap(
-            client.PUT('/api/admin/posts/{id}/cover', {
-              params: { path: { id: a.id } },
-              body: { file: a.file.name },
-              bodySerializer: () => {
-                const fd = new FormData();
-                fd.append('file', a.file, a.file.name);
-                return fd;
-              },
-            }),
-          );
+          // Titelbild als multipart/form-data (Ticket #25).
+          return unwrap(client.PUT('/api/admin/posts/{id}/cover', { params: { path: { id: a.id } }, ...fileBody(a.file) }));
         case 'setAuthor':
           return unwrap(client.PUT('/api/admin/posts/{id}/author', { params: { path: { id: a.id } }, body: { authorId: a.authorId } }));
         case 'retryLinkedIn':

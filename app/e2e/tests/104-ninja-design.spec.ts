@@ -1,7 +1,7 @@
 // Abdeckung (Testauswahl im Merge Gate, #55): app/frontend/src/typography.css app/frontend/src/styles.css
 import { expect, test } from '../support/fixtures';
 
-// Anforderung #104: Ninja-Design. Farben und Tokens je Farbschema prüft app/frontend/src/design.test.ts; der Wechsel der
+// Anforderung #104: Ninja-Design. Farben und Tokens wurden bei der Umsetzung einmalig nachgewiesen (Ticket #104); der Wechsel der
 // Darstellung ist Feature von 16-darstellung.spec.ts. Hier bleibt die Zusage zum Datenschutz: keine Schriften von Dritten.
 test('REQ-104-AC6: Schriften kommen ausschließlich als WOFF2 vom eigenen Server', async ({ page, baseURL }) => {
   const origin = new URL(baseURL!).origin;

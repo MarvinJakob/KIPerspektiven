@@ -1,4 +1,4 @@
-import { Extension, mergeAttributes, Node, type Editor } from '@tiptap/core';
+import { Extension, mergeAttributes, Node } from '@tiptap/core';
 import type { Node as ProseNode } from '@tiptap/pm/model';
 import { Plugin } from '@tiptap/pm/state';
 
@@ -301,5 +301,3 @@ export const EMPTY_ELEMENT: Record<string, () => Record<string, unknown>> = {
   quoteHeading: () => ({ type: 'quoteHeading', content: slots('quoteHeading') }),
   cta: () => ({ type: 'cta', content: slots('cta') }),
 };
-
-export type ArticleEditorInstance = Editor;

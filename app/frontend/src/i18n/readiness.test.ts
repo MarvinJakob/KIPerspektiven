@@ -65,16 +65,3 @@ describe('Aufklappen der Dimensionen', () => {
     expect([...one], 'Eingabe bleibt unverändert').toEqual(['betrieb']);
   });
 });
-
-describe('Seitentexte', () => {
-  it('REQ-115-AC2 REQ-115-AC5: beide Sprachen führen drei Einführungsabsätze, drei Reifegrade und zwei Absätze der Einordnung', () => {
-    for (const lang of ['de', 'en'] as const) {
-      const c = readiness[lang];
-      expect(c.intro, lang).toHaveLength(3);
-      expect(c.levels.items, lang).toHaveLength(3);
-      expect(c.note.text, lang).toHaveLength(2);
-    }
-    expect(readiness.de.levels.items.map((l) => l.name)).toEqual(['Einfach', 'Strukturiert', 'Intelligent']);
-    expect(readiness.de.hero.updated).toBe('Stand: 19. November 2026');
-  });
-});

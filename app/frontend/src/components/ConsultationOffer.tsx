@@ -1,14 +1,11 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { ApiError, requestConsultation } from '../api/client';
+import { EMAIL_PATTERN, MAX_EMAIL_LENGTH } from '../lib/email';
 import { href, useLang } from '../lib/lang';
 
-/** Höchstlänge einer E-Mail-Adresse wie im Backend (service.MaxEmailLength). */
-const MAX_EMAIL_LENGTH = 254;
-
-// Grobe Prüfung vor dem Senden: genau ein @, keine Leerzeichen und ein Punkt in der Domain. Maßgeblich ist die
-// strengere Prüfung im Backend; lehnt es eine Adresse ab (422), erscheint derselbe Hinweis.
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@.]+$/;
+// Die Adresse wird vor dem Senden grob geprüft (lib/email.ts). Lehnt das Backend sie ab (422), erscheint
+// derselbe Hinweis.
 
 /** Feldfehler stehen am Eingabefeld, Übermittlungsfehler unter dem Button. */
 type Problem = 'empty' | 'invalid' | 'failed' | 'tooMany';

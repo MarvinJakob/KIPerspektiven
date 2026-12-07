@@ -1,17 +1,17 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { ApiError, sendContactMessage } from '../api/client';
+import { EMAIL_PATTERN, MAX_EMAIL_LENGTH } from '../lib/email';
 import { href, useLang } from '../lib/lang';
 import { MESSAGE_MAX, pasteTruncated, remainingChars, showCounter } from '../lib/messageLength';
 import { useHead, usePageFocus } from '../lib/page';
 
 // Höchstlängen wie im Backend (service.MaxContact*, service.MaxEmailLength) und in api/openapi.yaml.
-const MAX = { name: 200, company: 200, email: 254, message: MESSAGE_MAX } as const;
+const MAX = { name: 200, company: 200, email: MAX_EMAIL_LENGTH, message: MESSAGE_MAX } as const;
 
-// Grobe Prüfung vor dem Senden wie beim Beratungsangebot: genau ein @, keine Leerzeichen und ein Punkt in der
-// Domain. Maßgeblich ist die strengere Prüfung im Backend; lehnt es die Angaben ab (422), erscheint der Hinweis
-// zur E-Mail-Adresse, denn die übrigen Felder prüft das Formular vollständig.
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@.]+$/;
+// Die E-Mail-Adresse wird vor dem Senden wie beim Beratungsangebot grob geprüft (lib/email.ts). Lehnt das Backend
+// die Angaben ab (422), erscheint der Hinweis zur E-Mail-Adresse, denn die übrigen Felder prüft das Formular
+// vollständig.
 
 type Field = 'name' | 'company' | 'email' | 'message';
 type FieldProblem = 'nameEmpty' | 'emailEmpty' | 'emailInvalid' | 'messageEmpty';

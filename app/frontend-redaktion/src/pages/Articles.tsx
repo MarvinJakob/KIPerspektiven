@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useLocation, useNavigate, useOutletContext, useParams } from 'react-router';
 import { client, unwrap, type Me } from '../api/client';
@@ -9,6 +9,11 @@ import { Loading, Page } from '../components/Layout';
 import { hasContent, openPreview, previewDraft } from '../lib/articlePreview';
 import './Articles.css';
 
+/**
+ * Themenartikel der Redaktion (#67, #136): Übersicht und Editor mit deutscher und optionaler englischer Fassung.
+ * Speichern prüft zuerst die Titel, dann die Alternativtexte aller Bilder; eine leere englische Fassung wird nicht
+ * gesendet. Veröffentlichen und Zurücknehmen speichern den aktuellen Stand mit dem neuen Status.
+ */
 type Article = components['schemas']['EditorArticle'];
 type Content = components['schemas']['ArticleText'];
 type Block = components['schemas']['ArticleBlock'];
@@ -29,6 +34,7 @@ const stable = (value: unknown): string =>
 const missingAlt = (blocks: Block[]): boolean =>
   blocks.some((block) => (block.kind === 'image' && !block.alt?.trim()) || missingAlt(block.blocks ?? []));
 
+/** Übersicht aller Themenartikel mit ihrem Status. */
 export function ArticlesPage() {
   const list = useQuery({ queryKey: listKey, queryFn: () => unwrap(client.GET('/api/admin/articles')) });
   return <Page title="Themenartikel" actions={<Link className="btn btn-primary" to={directory + '/neu'}>Themenartikel anlegen</Link>}>
@@ -41,6 +47,7 @@ export function ArticlesPage() {
   </Page>;
 }
 
+/** Editor eines Themenartikels; „neu“ legt beim ersten Speichern einen Artikel an. */
 export function ArticleEditorPage() {
   const { id } = useParams();
   const me = useOutletContext<Me>();
@@ -77,7 +84,7 @@ function Editor({ article, me, authors }: { article?: Article; me: Me; authors: 
   const listLink = <Link to={directory}>Zur Übersicht</Link>;
 
   // REQ-136-AC14: Ungespeicherte Änderungen nicht stillschweigend verlieren.
-  const snapshot = stable({ de, en: hasEnglish ? en : null, authorId });
+  const snapshot = useMemo(() => stable({ de, en: hasEnglish ? en : null, authorId }), [de, en, hasEnglish, authorId]);
   const [baseline, setBaseline] = useState(snapshot);
   const dirty = snapshot !== baseline;
   useEffect(() => {

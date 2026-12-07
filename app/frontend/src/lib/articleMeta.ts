@@ -1,4 +1,4 @@
-import type { Lang } from './lang';
+import { LOCALE, type Lang } from './lang';
 
 /**
  * Lesetempo für die Lesezeit der Themenartikel (#56, Entscheidung vom 18.11.2026). Es reproduziert die Referenz
@@ -16,7 +16,6 @@ export function readingMinutes(texts: readonly string[]): number {
   return Math.max(1, Math.ceil(countWords(texts) / WORDS_PER_MINUTE));
 }
 
-const LOCALE: Record<Lang, string> = { de: 'de-DE', en: 'en-GB' };
 const UPDATED: Record<Lang, string> = { de: 'Stand', en: 'Updated' };
 
 /** „Stand: 16. November 2026“ bzw. „Updated: 16 November 2026“ für ein ISO-Datum (JJJJ-MM-TT). */

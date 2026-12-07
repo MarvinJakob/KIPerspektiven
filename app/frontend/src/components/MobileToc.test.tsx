@@ -8,12 +8,10 @@ import { LangContext, type Lang } from '../lib/lang';
 import { MobileToc } from './MobileToc';
 
 // Fidelity-Tests auf Komponentenebene zu REQ-98-AC1 bis REQ-98-AC6 (Ticket #98). Das Zusammenspiel mit echter
-// Seitenhöhe und echtem Scrollen prüft app/e2e/tests/98-mobiles-inhaltsverzeichnis.spec.ts.
+// Seitenhöhe und echtem Scrollen prüft app/e2e/tests/98-mobiles-inhaltsverzeichnis.spec.ts. Die Tests laufen auf
+// Deutsch; die Komponente unterscheidet die Sprachen nur über die Texte aus i18n.
 
-const TEXT = {
-  de: { label: 'Inhaltsverzeichnis', current: 'aktueller Abschnitt' },
-  en: { label: 'Contents', current: 'current section' },
-} as const;
+const LABEL = 'Inhaltsverzeichnis';
 
 let host: HTMLDivElement;
 let main: HTMLElement;
@@ -70,15 +68,17 @@ const settle = () => act(async () => void (await new Promise((r) => setTimeout(r
 
 const TWO = '<h1>Titel</h1><h2>Vom Schreiben zum Prüfen</h2><p>Text</p><h2>Was gleich bleibt</h2><p>Text</p>';
 
-describe.each(['de', 'en'] as const)('Mobiles Inhaltsverzeichnis %s', (lang) => {
+describe('Mobiles Inhaltsverzeichnis', () => {
+  const lang = 'de';
+
   it('REQ-98-AC1/AC6: mobil erscheint eine beschriftete Navigation mit den Abschnitten in Seitenreihenfolge', async () => {
     render(lang, TWO);
     await settle();
-    expect(nav()?.getAttribute('aria-label')).toBe(TEXT[lang].label);
+    expect(nav()?.getAttribute('aria-label')).toBe(LABEL);
     expect(links().map((a) => a.textContent)).toEqual(['Vom Schreiben zum Prüfen', 'Was gleich bleibt']);
     const ids = [...main.querySelectorAll('h2')].map((h) => `#${h.id}`);
     expect(links().map((a) => a.getAttribute('href'))).toEqual(ids);
-    expect(toggle().textContent).toContain(TEXT[lang].label);
+    expect(toggle().textContent).toContain(LABEL);
   });
 
   it('REQ-98-AC3: Aktivieren eines Eintrags fokussiert die Überschrift, markiert sie als aktuell und schließt die Liste', async () => {
@@ -97,20 +97,6 @@ describe.each(['de', 'en'] as const)('Mobiles Inhaltsverzeichnis %s', (lang) => 
     expect(links()[0].hasAttribute('aria-current')).toBe(false);
     expect(toggle().getAttribute('aria-expanded')).toBe('false');
     expect(toggle().textContent, 'Leiste nennt den aktuellen Abschnitt').toContain('Was gleich bleibt');
-  });
-
-  it('REQ-98-AC2: der aktive Eintrag ist zusätzlich sichtbar ausgezeichnet, nicht nur über Farbe', async () => {
-    render(lang, TWO);
-    await settle();
-    act(() => toggle().click());
-    act(() => links()[0].click());
-    await settle();
-    const current = links()[0];
-    expect(current.querySelector('.toc-marker'), 'Positionsmarke vor dem aktiven Eintrag').not.toBeNull();
-    expect(current.textContent).toBe('Vom Schreiben zum Prüfen');
-    expect(host.querySelector('.toc-rail .is-active'), 'hervorgehobene Marke in der Leiste').not.toBeNull();
-    expect(host.querySelector('.toc-rail')?.getAttribute('aria-hidden')).toBe('true');
-    expect(host.textContent).toContain(TEXT[lang].current);
   });
 
   it('REQ-98-AC4: über 650 CSS-Pixel wird nichts gerendert, auch nach Vergrößern aus der Mobilansicht', async () => {

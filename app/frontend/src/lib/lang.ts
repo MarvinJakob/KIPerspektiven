@@ -1,19 +1,21 @@
 import { createContext, useContext } from 'react';
 import type { TFunction } from 'i18next';
 import { canPersistPreferences } from './consent';
+import { LANG_KEY } from './storageKeys';
 
 export const LANGS = ['de', 'en'] as const;
 export type Lang = (typeof LANGS)[number];
 export const DEFAULT_LANG: Lang = 'de';
 
+/** Gebietsschema für Datums- und Zahlenformate je Sprache der Seite. */
+export const LOCALE: Record<Lang, string> = { de: 'de-DE', en: 'en-GB' };
+
 export const isLang = (v: unknown): v is Lang => LANGS.includes(v as Lang);
 
-const STORAGE_KEY = 'ki-perspektiven.lang';
-
-/** Die gewählte Sprache bleibt nur im Browser gespeichert (Design.md, Sprachschalter). */
+/** Die gewählte Sprache bleibt nur im Browser gespeichert, und nur mit Einwilligung (lib/consent.ts). */
 export function storedLang(): Lang | null {
   try {
-    const v = localStorage.getItem(STORAGE_KEY);
+    const v = localStorage.getItem(LANG_KEY);
     return isLang(v) ? v : null;
   } catch {
     return null;
@@ -23,7 +25,7 @@ export function storedLang(): Lang | null {
 export function storeLang(lang: Lang) {
   if (!canPersistPreferences()) return;
   try {
-    localStorage.setItem(STORAGE_KEY, lang);
+    localStorage.setItem(LANG_KEY, lang);
   } catch {
     /* privat oder blockiert */
   }

@@ -5,7 +5,7 @@ import { AUTH, expect, test } from '../support/fixtures';
 // Anforderung #65: Redaktionsstatistik zeigt Tageswerte direkt in der Grafik statt in einer Tagestabelle.
 // Die Antwort von /api/admin/statistics/page-views wird per Route fixiert: Geprüft wird die Darstellung
 // bestehender Tageswerte (Backend unverändert), und feste Daten machen Datum und Werte eindeutig erwartbar.
-// Unit-Tests: app/frontend-redaktion/src/components/chartDays.test.ts und PageViewsChart.test.tsx.
+// Unit-Tests: app/frontend-redaktion/src/components/chartDays.test.ts.
 
 interface Day { date: string; views: number; uniqueViews: number | null }
 

@@ -5,7 +5,7 @@ import { expect, test } from '../support/fixtures';
 // Anforderung #128: Die ausgelieferte Datenschutzerklärung nennt die rechtlich notwendigen Angaben (REQ-128-AC2)
 // und ist über den Footer jeder Seite ohne Anmeldung erreichbar (REQ-128-AC3). Die Verweise aus Kontaktformular und
 // Selbsteinschätzung wurden bei der Umsetzung einmalig nachgewiesen (Ticket #128).
-// Aufbau und Wortlaut sind frei (REQ-128-AC4). Unit-Tests je Angabe: app/frontend/src/content/legal/datenschutz.test.ts.
+// Aufbau und Wortlaut sind frei (REQ-128-AC4).
 
 const SOLL = {
   de: {

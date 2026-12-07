@@ -4,6 +4,8 @@ import { useEffect, useState } from 'react';
  * Helle und dunkle Darstellung (Ticket #20). Die Wahl bleibt nur im Browser gespeichert und gilt
  * für die öffentliche Webseite und die Redaktion (gleicher Schlüssel, gleiche Herkunft).
  * public/theme.js setzt das Attribut schon vor dem ersten Zeichnen mit derselben Regel.
+ * Gleichlautend bis auf Systemeinstellung und Einwilligung in app/frontend/src/lib/theme.ts; die Redaktion startet
+ * ohne gespeicherte Wahl hell.
  */
 export type Theme = 'light' | 'dark';
 

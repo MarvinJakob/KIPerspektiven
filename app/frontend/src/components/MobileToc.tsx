@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type MouseEvent } from 'react';
 import { useLocation } from 'react-router';
-import { prefersReducedMotion } from '../lib/jump';
+import { isPlainClick, scrollToAndFocus } from '../lib/jump';
 import { useLang } from '../lib/lang';
 import { activeIndex, collectSections, TOC_MEDIA, tocEnabled, type TocSection } from '../lib/toc';
 
@@ -123,14 +123,13 @@ export function MobileToc() {
   const current = sections[active]?.entry;
 
   const go = (e: MouseEvent<HTMLAnchorElement>, index: number) => {
-    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    if (!isPlainClick(e)) return;
     e.preventDefault();
     const { heading } = sections[index];
     pinned.current = heading;
     setActive(index);
     setOpen(false);
-    heading.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' });
-    heading.focus({ preventScroll: true });
+    scrollToAndFocus(heading);
   };
 
   const onKeyDown = (e: KeyboardEvent) => {

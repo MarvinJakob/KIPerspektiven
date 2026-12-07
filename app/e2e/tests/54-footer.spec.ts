@@ -2,7 +2,7 @@
 import { expect, test } from '../support/fixtures';
 
 // Anforderung #54: Öffentlicher Footer nach der Mock-Variante „Kompakt mit Themen“ (.mock/footer/index.html).
-// Texte, Reihenfolgen und Pfade beider Sprachen prüft app/frontend/src/components/footer.test.ts.
+// Reihenfolge und Pfade beider Sprachen prüft app/frontend/src/components/footer.test.ts.
 const TOPICS = [
   ['KI in der Softwareentwicklung', '/de/themen/softwareentwicklung'],
   ['KI Readiness', '/de/themen/ai-audit'],

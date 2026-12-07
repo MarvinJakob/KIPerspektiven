@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { useLocation } from 'react-router';
-import type { Lang } from './lang';
+import { LOCALE, type Lang } from './lang';
 
 const SITE = 'KI Perspektiven';
 
@@ -55,7 +55,7 @@ let firstKey: string | null = null;
 const focusedKeys = new Set<string>();
 
 /**
- * Nach jedem Seitenwechsel springt der Fokus auf die H1 (Design.md, Abschnitt 8).
+ * Nach jedem Seitenwechsel springt der Fokus auf die H1.
  * Beim ersten Aufruf und beim Sprachwechsel bleibt der Fokus, wo er ist.
  */
 export function usePageFocus<T extends HTMLElement>() {
@@ -76,10 +76,11 @@ export function usePageFocus<T extends HTMLElement>() {
 
 const dateFormats = new Map<Lang, Intl.DateTimeFormat>();
 
+/** Datum eines ISO-Zeitpunkts in deutscher Ortszeit (Europe/Berlin), z. B. „24. November 2026“. */
 export function formatDate(iso: string, lang: Lang): string {
   let f = dateFormats.get(lang);
   if (!f) {
-    f = new Intl.DateTimeFormat(lang === 'de' ? 'de-DE' : 'en-GB', {
+    f = new Intl.DateTimeFormat(LOCALE[lang], {
       day: 'numeric',
       month: 'long',
       year: 'numeric',

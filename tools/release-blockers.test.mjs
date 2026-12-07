@@ -1,6 +1,5 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { checkRelease, matchesEvidence } from './release-blockers.mjs';
 
@@ -56,14 +55,5 @@ test('REQ-45-AC1: Freigabe über HTTP mit offenen, behobenen und erneut geöffne
   fail = true; await assert.rejects(verify, /503/);
 });
 
-test('REQ-45-AC2: Unit- und Fidelity-Prüfungen sind vor Installation verpflichtend', () => {
-  // Seit #55 (REQ-55-AC4): Unit- und Fidelity-Suiten laufen als Jobs in tests.yml; das Release Gate installiert erst danach.
-  const tests = readFileSync(new URL('../.github/workflows/tests.yml',import.meta.url),'utf8');
-  assert.match(tests,/node --test/);
-  assert.match(tests,/go test \$packages|go test \.\/\.\.\./);
-  assert.match(tests,/tools\/e2e-phases\.mjs/);
-  const workflow = readFileSync(new URL('../.github/workflows/release-gate.yml',import.meta.url),'utf8');
-  assert.match(workflow,/needs: \[plan, tests\]/);
-  const check = workflow.indexOf('node tools/release-blockers.mjs');
-  assert.ok(check > workflow.indexOf('id: previous') && check < workflow.indexOf('id: install'));
-});
+// Dass das Release Gate die Suiten und die Blockerprüfung vor der Installation ausführt (REQ-45-AC2, REQ-55-AC4),
+// prüft tools/release-gate.test.mjs an den Workflows.

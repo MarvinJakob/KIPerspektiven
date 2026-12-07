@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { usePageViews, useReadinessResults, type Period, type ReadinessResultPage } from '../api/statistics';
 import { Loading, Page } from '../components/Layout';
 import { PageViewsChart } from '../components/PageViewsChart';
+import { formatCount, formatDateBerlin, formatTimeBerlin, langName, numberFormat } from '../lib/format';
 import { averageVisitorsPerDay, formatVisitorAverage } from '../lib/visitorAverage';
 
 const PERIODS: { value: Period; label: string; text: string }[] = [
@@ -9,14 +10,6 @@ const PERIODS: { value: Period; label: string; text: string }[] = [
   { value: '30d', label: 'Letzte 30 Tage', text: 'in den letzten 30 Tagen' },
   { value: 'all', label: 'Gesamt', text: 'insgesamt' },
 ];
-
-const LANG_NAMES: Record<string, string> = { de: 'Deutsch', en: 'Englisch' };
-
-// Tage und Uhrzeiten in deutscher Zeit, wie die Tageszähler des Backends (service.StatsZone).
-const ZONE = 'Europe/Berlin';
-const numberFormat = new Intl.NumberFormat('de-DE');
-const dateFormat = new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: ZONE });
-const timeFormat = new Intl.DateTimeFormat('de-DE', { hour: '2-digit', minute: '2-digit', timeZone: ZONE });
 
 /**
  * Statistik der Redaktion (Ticket #130): Seitenaufrufe je Tag und gespeicherte Ergebnisse der
@@ -75,8 +68,6 @@ function LoadError({ what, onRetry }: { what: string; onRetry: () => void }) {
     </p>
   );
 }
-
-const formatCount = (value: number | null) => (value === null ? 'Nicht verfügbar' : numberFormat.format(value));
 
 interface StatProps {
   label: string;
@@ -141,7 +132,7 @@ function PageViews({ period, periodText }: { period: Period; periodText: string 
           {data.uniqueTotal === null && (
             <p className="stats-hint" role="note">
               Für diesen Zeitraum fehlen vollständige Daten zur Bereinigung.
-              {data.uniqueSince && <> Der aktuelle Erfassungsbeginn ist der {dateFormat.format(new Date(data.uniqueSince))} um {timeFormat.format(new Date(data.uniqueSince))} Uhr.</>}
+              {data.uniqueSince && <> Der aktuelle Erfassungsbeginn ist der {formatDateBerlin(data.uniqueSince)} um {formatTimeBerlin(data.uniqueSince)} Uhr.</>}
               {' '}„Nicht verfügbar“ bedeutet fehlende Daten, nicht 0. Die absolute Historie bleibt erhalten.
             </p>
           )}
@@ -228,11 +219,11 @@ function ResultList({ data, listHeading, onPage }: { data: ReadinessResultPage; 
           <li key={r.id} className="result-entry">
             <p className="result-meta">
               <time dateTime={r.submittedAt}>
-                {dateFormat.format(new Date(r.submittedAt))}, {timeFormat.format(new Date(r.submittedAt))} Uhr
+                {formatDateBerlin(r.submittedAt)}, {formatTimeBerlin(r.submittedAt)} Uhr
               </time>
               <span aria-hidden="true"> · </span>
               <span className="visually-hidden">, Sprache: </span>
-              {LANG_NAMES[r.lang] ?? r.lang}
+              {langName(r.lang)}
             </p>
             <dl className="result-levels">
               {r.ratings.map((x) => (

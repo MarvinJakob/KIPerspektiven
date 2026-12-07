@@ -1,11 +1,5 @@
 import type { Lang } from '../lib/lang';
 
-/** Fließtext mit Auszeichnung: Texte stehen unverändert, `{ code }` wird zu <code>, `{ em }` zu <em>. */
-export type RichText = (string | { code: string } | { em: string })[];
-
-/** Pfad der ausführlichen Einordnung zu KI-Einsatzfeldern (Seite AiUses). */
-export const AI_USES_PATH = '/ki-einsatzfelder';
-
 /** Themen der Startseite; der Slug ist zugleich Pfad der Themenseite (`/themen/<slug>`). */
 export type HomeTopicSlug = 'softwareentwicklung' | 'vibe-coding';
 

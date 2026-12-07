@@ -4,6 +4,7 @@ import type { components } from '../api/schema';
 import { safeHref } from '../lib/articleText';
 import { jumpTo } from '../lib/jump';
 import { Icon } from './Icon';
+// Bausteine vc-… aller Themenartikel (#136); der Dateiname stammt von der früheren Seite „Vibe Coding“.
 import '../pages/VibeCoding.css';
 
 type Block = components['schemas']['ArticleBlock'];

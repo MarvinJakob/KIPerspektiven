@@ -2,19 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import { ApiError, can, useMe } from '../api/client';
 import { useConsultationRequests, useDeleteConsultationRequest, type ConsultationRequest } from '../api/consultations';
 import { Loading, Page } from '../components/Layout';
+import { formatAt, langName } from '../lib/format';
 
 interface Notice {
   kind: 'ok' | 'error';
   text: string;
 }
-
-const LANG_NAMES: Record<string, string> = { de: 'Deutsch', en: 'Englisch' };
-
-// Uhrzeiten in deutscher Zeit, wie in der Statistik.
-const ZONE = 'Europe/Berlin';
-const dateFormat = new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: ZONE });
-const timeFormat = new Intl.DateTimeFormat('de-DE', { hour: '2-digit', minute: '2-digit', timeZone: ZONE });
-const formatAt = (iso: string) => `${dateFormat.format(new Date(iso))}, ${timeFormat.format(new Date(iso))} Uhr`;
 
 /**
  * Anfragen für ein kostenloses Beratungsgespräch (Ticket #136, ADR 0011). Hier kommen die Anfragen aus der
@@ -121,7 +114,7 @@ function Row({ request: r, onNotice }: { request: ConsultationRequest; onNotice:
       <td>
         <a href={`mailto:${r.email}`}>{r.email}</a>
       </td>
-      <td>{LANG_NAMES[r.lang] ?? r.lang}</td>
+      <td>{langName(r.lang)}</td>
       <td className="actions">
         {!canDelete ? null : confirmDelete ? (
           <div className="row-actions" role="group" aria-label={`Löschen der Anfrage von ${r.email} bestätigen`}>

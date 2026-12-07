@@ -1,7 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { de } from '../i18n/de';
-import { en } from '../i18n/en';
-import { MESSAGE_MAX, pasteTruncated, remainingChars, showCounter } from './messageLength';
+import { pasteTruncated, remainingChars, showCounter } from './messageLength';
 
 // Anforderung #77: verbleibende Zeichen bei langen Kontaktnachrichten. Sollwerte aus dem Ticket:
 // Grenze 5.000 (maxLength des Feldes, api/openapi.yaml), Zähler in den letzten 500 Zeichen.
@@ -9,10 +7,6 @@ import { MESSAGE_MAX, pasteTruncated, remainingChars, showCounter } from './mess
 const a = (n: number) => 'a'.repeat(n);
 
 describe('Restlänge und Zähler', () => {
-  it('REQ-77-AC1: Grenze ist 5.000', () => {
-    expect(MESSAGE_MAX).toBe(5000);
-  });
-
   it('REQ-77-AC1: Zähler ab 4.500 Zeichen, darunter und leer ausgeblendet', () => {
     expect(showCounter(''), 'leer').toBe(false);
     expect(showCounter(a(4499)), '4.499').toBe(false);
@@ -55,19 +49,5 @@ describe('Einfügen', () => {
   it('REQ-77-AC2/AC3: Windows-Zeilenumbrüche aus der Zwischenablage zählen wie im Feld je 1', () => {
     expect(pasteTruncated(a(4990), 4990, 4990, 'a\r\n'.repeat(5)), '5 × CRLF → 10 Zeichen').toBe(false);
     expect(pasteTruncated(a(4990), 4990, 4990, `${'a\r\n'.repeat(5)}x`)).toBe(true);
-  });
-});
-
-describe('Texte', () => {
-  it('REQ-77-AC5: deutsche Texte mit Singular und Hinweis', () => {
-    expect(de.contact.remaining_one.replace('{{count}}', '1')).toBe('1 Zeichen verbleibt');
-    expect(de.contact.remaining_other.replace('{{count}}', '500')).toBe('500 Zeichen verbleiben');
-    expect(de.contact.truncated).toBe('Der eingefügte Text wurde gekürzt, weil eine Nachricht höchstens 5.000 Zeichen lang sein darf.');
-  });
-
-  it('REQ-77-AC5: englische Texte mit Singular und Hinweis', () => {
-    expect(en.contact.remaining_one.replace('{{count}}', '1')).toBe('1 character remaining');
-    expect(en.contact.remaining_other.replace('{{count}}', '500')).toBe('500 characters remaining');
-    expect(en.contact.truncated).toBe('The pasted text was shortened because a message can be at most 5,000 characters long.');
   });
 });

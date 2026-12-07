@@ -1,9 +1,9 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import type { PageViewStats } from '../api/statistics';
+import { numberFormat } from '../lib/format';
 import { CHART_LEFT as LEFT, CHART_RIGHT as RIGHT, dayIndexAt, describeDay, formatCount, formatDay, stepIndex } from './chartDays';
 
 const dateFormat = new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' });
-const numberFormat = new Intl.NumberFormat('de-DE');
 const compactFormat = new Intl.NumberFormat('de-DE', { notation: 'compact', maximumFractionDigits: 1 });
 const HEIGHT = 260;
 const TOP = 36;
@@ -86,7 +86,9 @@ export function PageViewsChart({ days, showUnique, onShowUnique }: {
   const pick = (event: PointerEvent<HTMLDivElement>) => {
     const bounds = event.currentTarget.getBoundingClientRect();
     const index = dayIndexAt(event.clientX - bounds.left, bounds.width, chronological.length);
-    setSelected({ index, via: event.pointerType === 'touch' ? 'touch' : 'pointer' });
+    const via = event.pointerType === 'touch' ? 'touch' : 'pointer';
+    // Bleibt der Zeiger auf demselben Tag, behält die Auswahl ihren Stand und die Grafik wird nicht neu gezeichnet.
+    setSelected((current) => (current?.index === index && current.via === via ? current : { index, via }));
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
