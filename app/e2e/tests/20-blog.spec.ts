@@ -26,7 +26,7 @@ test('REQ-20-AC1: Übersicht zeigt nur veröffentlichte Beiträge, neueste zuers
   expect(hrefs.length).toBeGreaterThanOrEqual(items.length);
 });
 
-test('REQ-20-AC2: Beitragsseite zeigt Titel, Inhalt, Datum, Lesezeit, Titelbild und Themen', async ({ page, posts, editor }) => {
+test('REQ-20-AC2 REQ-156-AC1: Beitragsseite zeigt Titel, Inhalt, Datum, Lesezeit, Titelbild, Themen und den Link „Zum Thema“', async ({ page, posts, editor }) => {
   const tag = uid();
   const post = await posts.create({ texts: [fullText('de', tag)], topics: ['softwareentwicklung'] });
   const up = await editor.upload(`/api/admin/posts/${post.id}/cover`, { name: 'cover.png', mimeType: 'image/png', buffer: pngImage(64, 48) });
@@ -48,6 +48,13 @@ test('REQ-20-AC2: Beitragsseite zeigt Titel, Inhalt, Datum, Lesezeit, Titelbild 
   await expect(cover).toBeVisible();
   await expect.poll(() => cover.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(0);
   await expect(page.locator('main a[href="/de/themen/softwareentwicklung"]').first()).toBeVisible();
+  // REQ-156-AC1 (Bug #156): Der Link neben „Mehr zum Thema …“ ist beschriftet und öffnet die Themenseite.
+  // Die Testdaten enthalten weitere veröffentlichte Beiträge zum Thema, der Abschnitt erscheint deshalb.
+  const related = page.getByRole('region', { name: 'Mehr zum Thema Softwareentwicklung' });
+  const toTopic = related.getByRole('link', { name: 'Zum Thema', exact: true });
+  await expect(toTopic).toHaveText('Zum Thema');
+  await toTopic.click();
+  await expect(page).toHaveURL(/\/de\/themen\/softwareentwicklung$/);
 });
 
 test('REQ-20-AC3: Entwürfe, noch nicht fällige Beiträge und unbekannte Kürzel bleiben unsichtbar', async ({ page, request, posts, editor }) => {

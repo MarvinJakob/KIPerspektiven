@@ -73,7 +73,7 @@ Gekürzte Specs (Tests vorher → nachher):
 | Redaktionelle Themenartikel | `67-themenartikel` (3): Inhalt und Status öffentlich, Zugriffsschutz, Editor | `ArticleBlocks`, Go `TestArticleValidation`, `TestREQ136…` |
 | Bildgröße in Themenartikeln (#155) | – (Maße bei der Umsetzung einmalig nachgewiesen, Ticket #155) | `ArticleBlocks`, `articleDoc`, Go `TestArticleValidation` |
 | Vorschau für Themenartikel | `141-themenartikel-vorschau` (5): Vorschau mit ungespeichertem Stand, gleicher Aufbau wie die veröffentlichte Seite, Sprachfassung mit Rückkehr zum Editor, Hinweis bei leerer Fassung, Zugriffsschutz | `articlePreview` (beide Frontends), `ArticlePreview`, Go `TestREQ141…` |
-| News: Übersicht, Beitrag, Nachladen | `20-blog` (4), `75-blog-nachladen` (1), `76-news` (2) | `Blog`, `PostRow`, `PostAuthor`, Go `TestREQ75…` |
+| News: Übersicht, Beitrag, Nachladen | `20-blog` (4), `75-blog-nachladen` (1), `76-news` (2) | `Blog`, `Post`, `PostRow`, `PostAuthor`, Go `TestREQ75…` |
 | Mobiles Inhaltsverzeichnis | `98-mobiles-inhaltsverzeichnis` (3): Abschnitte, Markierung, Sprung | `toc`, `MobileToc` |
 | Profil | `17-profil` (2): Inhalt DE/EN, Einstiege und Kontaktziele | – |
 | KI-Selbsteinschätzung (Readiness) | `23-readiness` (5): Übersicht mit Aufklappen und Einstieg, Dimension, Bewertung, Auswertung ohne Übertragung, Speicherung mit Einwilligung | `i18n/readiness` |
