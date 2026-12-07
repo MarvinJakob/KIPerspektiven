@@ -17,8 +17,8 @@ Stand: Anforderung #154 (07.12.2026). Die Tests prüfen die Features der Seite. 
 | Suite | Ausgang `b1b25e3` | Nach #154 | Entfernt |
 |---|---|---|---|
 | Fidelity (Playwright) | 157 Tests in 39 Specs (einschließlich 3 Anmeldungen im Setup) | 102 Tests in 34 Specs | 55 Tests, 5 Specs |
-| Vitest `app/frontend` | 166 Testdeklarationen in 24 Dateien | 106 in 17 Dateien (142 statt 311 ausgeführte Tests) | 60 Deklarationen, 7 Dateien |
-| Vitest `app/frontend-redaktion` | 81 in 10 Dateien | 69 in 9 Dateien (74 statt 86 ausgeführte Tests) | 12 Deklarationen, 1 Datei |
+| Vitest `app/frontend` | 166 Testdeklarationen in 24 Dateien | 106 in 17 Dateien | 60 Deklarationen, 7 Dateien |
+| Vitest `app/frontend-redaktion` | 81 in 10 Dateien, mit #155 eine weitere | 70 in 9 Dateien | 12 Deklarationen, 1 Datei |
 | Go `app/backend` | 111 Testfunktionen, mit #155 weitere 2 | 98 | 15 |
 | Prozesswerkzeuge `tools` | 60 Tests in 11 Dateien | 46 Tests in 7 Dateien | 14 Tests, 4 Dateien |
 
