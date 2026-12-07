@@ -1592,6 +1592,11 @@ components:
         height:
           type: integer
           x-go-type-skip-optional-pointer: true
+        size:
+          type: string
+          description: "Ticket #155: Größe einer Grafik. Ohne Angabe füllt sie die Breite; small begrenzt sie auf 360 Pixel Höhe."
+          enum: [small]
+          x-go-type-skip-optional-pointer: true
         spans:
           type: array
           description: "Formatierungsbereiche in text (Ticket #136)"

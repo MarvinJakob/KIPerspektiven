@@ -5,6 +5,7 @@ import { AUTH, expect, test, type Session } from '../support/fixtures';
 // Anforderung #147: Themenartikel „Fidelity Tests“ als unveröffentlichter Entwurf im Redaktionssystem.
 // Sollwerte: Spezifikation REQ-147 im Ticket und die Textvorlage des Autors (Stand 7. Dezember 2026).
 // Den vollständigen Abgleich aller Absätze mit der Vorlage prüft der Go-Test TestREQ147AC2AC3….
+// Anforderung #155: Die Grafiken dieses Artikels erscheinen klein, höchstens 360 Pixel hoch (REQ-155).
 const api = '/api/admin/articles';
 const editorial = '/redaktion/themenartikel';
 const title = 'Fidelity Tests';
@@ -25,6 +26,8 @@ const expected = {
   },
 } as const;
 const graphics = (lang: 'de' | 'en') => ['test-pyramid', 'fidelity-guardrails', 'fidelity-diamond'].map((name) => `/artikelbild-${name}-${lang}.png`);
+// REQ-155-AC1: 360 Pixel Höhe im Seitenverhältnis der Dateien (1600 × 1200, 1498 × 1050, 1440 × 912).
+const smallWidths = [480, 514, 568];
 
 interface Summary { id: number; title: string; status?: 'draft' | 'published' }
 
@@ -47,13 +50,20 @@ async function expectGraphics(preview: Page, lang: 'de' | 'en') {
     await image.scrollIntoViewIfNeeded();
     await expect.poll(() => image.evaluate((img: HTMLImageElement) => (img.complete ? img.naturalWidth : 0)), `${src} wird ausgeliefert`).toBeGreaterThanOrEqual(1200);
     expect((await image.getAttribute('alt'))?.trim(), 'Alternativtext').toBeTruthy();
+    const box = (await image.boundingBox())!;
+    expect(Math.abs(box.height - 360), `REQ-155-AC1: ${src} ist ${box.height} px hoch`).toBeLessThanOrEqual(1);
+    expect(Math.abs(box.width - smallWidths[index]), `REQ-155-AC1: ${src} ist ${box.width} px breit`).toBeLessThanOrEqual(1);
   }
 }
 
 test.describe('Entwurf in der Redaktion', () => {
   test.use({ storageState: AUTH.editor });
+  // Der Editor warnt beim Verlassen mit ungespeicherten Eingaben (REQ-136-AC14).
+  test.beforeEach(({ page }) => {
+    page.on('dialog', (dialog) => void dialog.accept());
+  });
 
-  test('REQ-147-AC1/AC2/AC3/AC4/AC6: der Entwurf öffnet sich im Editor und erscheint in beiden Fassungen vollständig in der Vorschau', async ({ page, editor }) => {
+  test('REQ-147-AC1/AC2/AC3/AC4/AC6, REQ-155-AC1/AC5: der Entwurf öffnet sich im Editor und erscheint in beiden Fassungen vollständig und mit kleinen Grafiken in der Vorschau', async ({ page, editor }) => {
     const { id } = await draft(editor);
     await page.goto(editorial);
     const row = page.locator('.article-directory li').filter({ has: page.getByRole('link', { name: title, exact: true }) });
@@ -68,6 +78,9 @@ test.describe('Entwurf in der Redaktion', () => {
     await expect(page.getByText('Status · Entwurf')).toBeVisible();
     const doc = page.getByRole('textbox', { name: 'Artikelinhalt' });
     for (const src of graphics('de')) await expect(doc.locator(`img[src="${src}"]`)).toHaveCount(1);
+    const sizes = doc.locator('figure[data-kind="image"]').getByLabel('Größe');
+    await expect(sizes).toHaveCount(3);
+    for (const size of await sizes.all()) await expect(size.locator('option:checked')).toHaveText('Klein');
 
     // Deutsche Fassung in der Vorschau: Kopf, Abschnitte in der Reihenfolge der Vorlage, Beispielkästen, Grafiken.
     let opened = page.waitForEvent('popup');
@@ -101,6 +114,17 @@ test.describe('Entwurf in der Redaktion', () => {
     await expect(article().locator('figure.vc-example')).toHaveCount(2);
     await expect(article()).not.toContainText(expected.de.first);
     await expectGraphics(preview, 'en');
+    await preview.close();
+
+    // REQ-155-AC5: Auf „Volle Breite“ gestellt, füllt die Grafik wieder die Textbreite. Der Entwurf wird nicht gespeichert.
+    await sizes.first().selectOption({ label: 'Volle Breite' });
+    opened = page.waitForEvent('popup');
+    await page.getByRole('button', { name: 'Vorschau', exact: true }).click();
+    preview = await opened;
+    const first = article().locator('figure:not(.vc-example) img').first();
+    await first.scrollIntoViewIfNeeded();
+    const textWidth = (await article().locator('.article-body p').first().boundingBox())!.width;
+    await expect.poll(async () => (await first.boundingBox())!.width, 'die erste Grafik füllt die Textbreite').toBeGreaterThan(textWidth - 80);
     await preview.close();
   });
 });
