@@ -377,55 +377,69 @@ var articleZone = func() *time.Location {
 	return loc
 }()
 
-// topicArticles enthält die Fassungen der Artikel, die bis Ticket #136 im Quellcode der Webseite lagen.
+// topicArticles enthält die Fassungen der einmalig angelegten Artikel: die beiden Artikel, die bis Ticket #136 im
+// Quellcode der Webseite lagen, und den Entwurf „Fidelity Tests“ (#147).
 //
 //go:embed topicarticles/*.json
 var topicArticles embed.FS
 
-// Stand der überführten Artikel laut Textvorlage (#56) und Anzeigename ihres Autors.
-const (
-	importedUpdated = "2026-11-16"
-	importedAuthor  = "Marvin Jakob"
-)
+// Anzeigename des Autors der einmalig angelegten Artikel.
+const importedAuthor = "Marvin Jakob"
 
-var importedTopics = []string{"softwareentwicklung", "vibe-coding"}
+// importedArticle beschreibt einen einmalig angelegten Artikel.
+type importedArticle struct {
+	// key nennt die Datei in topicarticles und den Merker in article_imports (Spalte topic_slug).
+	key string
+	// topic: Der Artikel erscheint unter der Themenadresse /themen/<key>.
+	topic   bool
+	status  string
+	updated string // Stand laut Textvorlage
+}
+
+var importedArticles = []importedArticle{
+	{key: "softwareentwicklung", topic: true, status: "published", updated: "2026-11-16"},
+	{key: "vibe-coding", topic: true, status: "published", updated: "2026-11-16"},
+	// Ticket #147: Entwurf ohne Themenadresse. Die Redaktion stellt ihn fertig und veröffentlicht ihn selbst.
+	{key: "fidelity-tests", status: "draft", updated: "2026-12-07"},
+}
 
 // ImportTopicArticles legt die Artikel „KI in der Softwareentwicklung“ und „Vibe Coding“ einmalig als
-// veröffentlichte Themenartikel an (REQ-136-AC1). Ohne Autorenkonto wartet die Überführung bis zum nächsten Start.
-// Ein überführter und später gelöschter Artikel wird nicht erneut angelegt.
+// veröffentlichte Themenartikel an (REQ-136-AC1) und „Fidelity Tests“ einmalig als Entwurf (REQ-147-AC1).
+// Ohne Autorenkonto wartet die Anlage bis zum nächsten Start. Ein angelegter Artikel gehört der Redaktion:
+// Er wird weder überschrieben noch nach dem Löschen erneut angelegt (REQ-147-AC7).
 func (e *Editorial) ImportTopicArticles(ctx context.Context) error {
-	for _, slug := range importedTopics {
-		raw, err := topicArticles.ReadFile("topicarticles/" + slug + ".json")
+	for _, article := range importedArticles {
+		raw, err := topicArticles.ReadFile("topicarticles/" + article.key + ".json")
 		if err != nil {
 			return err
 		}
 		var texts struct{ De, En api.ArticleText }
 		if err := json.Unmarshal(raw, &texts); err != nil {
-			return fmt.Errorf("artikel %s lesen: %w", slug, err)
+			return fmt.Errorf("artikel %s lesen: %w", article.key, err)
 		}
 		de, err := encodeArticleText(texts.De)
 		if err != nil {
-			return fmt.Errorf("artikel %s (de): %w", slug, err)
+			return fmt.Errorf("artikel %s (de): %w", article.key, err)
 		}
 		en, err := encodeArticleText(texts.En)
 		if err != nil {
-			return fmt.Errorf("artikel %s (en): %w", slug, err)
+			return fmt.Errorf("artikel %s (en): %w", article.key, err)
 		}
-		if err := e.importTopicArticle(ctx, slug, de, en); err != nil {
-			return fmt.Errorf("artikel %s überführen: %w", slug, err)
+		if err := e.importTopicArticle(ctx, article, de, en); err != nil {
+			return fmt.Errorf("artikel %s anlegen: %w", article.key, err)
 		}
 	}
 	return nil
 }
 
-func (e *Editorial) importTopicArticle(ctx context.Context, slug, de, en string) error {
+func (e *Editorial) importTopicArticle(ctx context.Context, article importedArticle, de, en string) error {
 	tx, err := e.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback()
 	q := e.q.WithTx(tx)
-	if done, err := q.ArticleImported(ctx, slug); err != nil || done > 0 {
+	if done, err := q.ArticleImported(ctx, article.key); err != nil || done > 0 {
 		return err
 	}
 	author, err := q.FindImportAuthor(ctx, importedAuthor)
@@ -436,12 +450,12 @@ func (e *Editorial) importTopicArticle(ctx context.Context, slug, de, en string)
 		return err
 	}
 	if _, err := q.InsertArticle(ctx, store.InsertArticleParams{
-		AuthorID: author, Status: "published", De: de, En: sql.NullString{String: en, Valid: true},
-		Updated: importedUpdated, TopicSlug: sql.NullString{String: slug, Valid: true},
+		AuthorID: author, Status: article.status, De: de, En: sql.NullString{String: en, Valid: true},
+		Updated: article.updated, TopicSlug: sql.NullString{String: article.key, Valid: article.topic},
 	}); err != nil {
 		return err
 	}
-	if err := q.MarkArticleImported(ctx, store.MarkArticleImportedParams{TopicSlug: slug, ImportedAt: formatTime(e.now())}); err != nil {
+	if err := q.MarkArticleImported(ctx, store.MarkArticleImportedParams{TopicSlug: article.key, ImportedAt: formatTime(e.now())}); err != nil {
 		return err
 	}
 	return tx.Commit()
