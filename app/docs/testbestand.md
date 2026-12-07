@@ -22,6 +22,8 @@ Stand: Anforderung #154 (07.12.2026). Die Tests prüfen die Features der Seite. 
 | Go `app/backend` | 111 Testfunktionen, mit #155 weitere 2 | 98 | 15 |
 | Prozesswerkzeuge `tools` | 60 Tests in 11 Dateien | 46 Tests in 7 Dateien | 14 Tests, 4 Dateien |
 
+Mit #159 entfielen die 17 nicht mehr aufgerufenen Skripte des früheren Agentenprozesses unter `tools/` und ihr Test `worker.test.mjs`. Die Prozesswerkzeuge haben seitdem 45 Tests in 6 Dateien.
+
 Laufzeit des Ausgangsstands im Release Gate [47828100432](https://github.com/MarvinJakob/KIPerspektiven/actions/runs/47828100432): Fidelity-Job 192 s (Image bauen 94 s, Akzeptanztests 71 s bei 246 s Testzeit auf 4 Workern), Backend 26 s (Go-Tests 13 s), Frontends 15 s und 11 s, Prozesswerkzeuge 7 s. Die Messwerte nach der Änderung stehen im Ticket #154.
 
 ## Entfernte Gruppen (#154)
@@ -105,4 +107,3 @@ Gekürzte Specs (Tests vorher → nachher):
 | Testauswahl im Merge Gate | `tools/affected-tests.test.mjs`, `tools/e2e-phases.test.mjs` |
 | Release Gate, Ticketübergabe, Release-Blocker | `tools/release-gate.test.mjs`, `tools/release-handover.test.mjs`, `tools/release-blockers.test.mjs` |
 | Zugriffsprotokoll (Caddy) | `tools/caddy-log.test.mjs` |
-| Früherer Agentenprozess (`tools/worker.mjs`) | `tools/worker.test.mjs` |
