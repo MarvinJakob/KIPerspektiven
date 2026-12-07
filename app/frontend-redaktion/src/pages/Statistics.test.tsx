@@ -3,8 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PageViewStats } from '../api/statistics';
 
 // Anforderung #140: Die Kennzahl „Durchschnittliche Besucher pro Tag“ im Bereich „Seitenaufrufe“.
-// Die Abfragen sind ersetzt, damit Lade-, Fehler- und Datenzustand je Test feststehen.
-// Rechenregeln: src/lib/visitorAverage.test.ts, Zeitraumwechsel im Browser: app/e2e/tests/140-tagesdurchschnitt.spec.ts.
+// Die Abfragen sind ersetzt, damit Lade- und Datenzustand je Test feststehen. Rechenregeln, Nullwerte und
+// Datenlücken: src/lib/visitorAverage.test.ts, Zeitraumwechsel im Browser: app/e2e/tests/140-tagesdurchschnitt.spec.ts.
 
 interface Query { data?: PageViewStats; isFetching: boolean; isError: boolean; refetch: () => void }
 const query = vi.hoisted(() => ({ current: undefined as unknown }));
@@ -54,11 +54,6 @@ describe('REQ-140-AC1: Tagesdurchschnitt bei den Seitenaufrufen', () => {
     expect(totals).toContain('Bereinigte Anzahl');
     expect(totals).toContain(LABEL);
   });
-
-  it('Hinweis nennt unterschiedliche IP-Adressen als Grundlage der Besucherzahl', () => {
-    query.current = loaded([4, 5, 0, 0, 0, 0, 0]);
-    expect(text(html())).toMatch(/Besucher[^.]*unterschiedliche IP-Adressen/);
-  });
 });
 
 describe('REQ-140-AC2: vorhandener Lade- und Fehlerzustand gilt auch für die Kennzahl', () => {
@@ -67,29 +62,5 @@ describe('REQ-140-AC2: vorhandener Lade- und Fehlerzustand gilt auch für die Ke
     const markup = html();
     expect(markup).not.toContain(LABEL);
     expect(markup).toContain('Wird geladen');
-  });
-
-  it('bei einem Ladefehler steht die Fehlermeldung und keine Kennzahl', () => {
-    query.current = { data: undefined, isFetching: false, isError: true, refetch: () => {} };
-    const markup = html();
-    expect(markup).not.toContain(LABEL);
-    expect(text(markup)).toContain('Die Seitenaufrufe konnten nicht geladen werden.');
-  });
-});
-
-describe('REQ-140-AC3: Nullwerte und Datenlücken unterscheiden', () => {
-  it('zeigt „0“ bei vollständigen Tageswerten mit ausschließlich null Besuchern', () => {
-    query.current = loaded(Array<number>(30).fill(0));
-    expect(stat(html())).toBe('0 in den letzten 30 Tagen');
-  });
-
-  it('zeigt „Nicht verfügbar“, sobald für einen Kalendertag der bereinigte Wert fehlt', () => {
-    query.current = loaded([12, null, ...Array<number>(28).fill(3)]);
-    expect(stat(html())).toBe('Nicht verfügbar in den letzten 30 Tagen');
-  });
-
-  it('zeigt „Nicht verfügbar“ ohne erfassten Tag', () => {
-    query.current = loaded([]);
-    expect(stat(html())).toBe('Nicht verfügbar in den letzten 30 Tagen');
   });
 });

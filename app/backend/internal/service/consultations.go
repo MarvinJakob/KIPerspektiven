@@ -37,10 +37,7 @@ func NewConsultations(db *sql.DB) *Consultations {
 // sondern aktualisiert Sprache und Zeitpunkt; so bleibt ein erneutes Senden nach einem Netzfehler folgenlos.
 func (c *Consultations) Request(ctx context.Context, email string, lang Lang) error {
 	email = NormalizeEmail(email)
-	if email == "" {
-		return invalid("Bitte eine E-Mail-Adresse angeben.")
-	}
-	if err := validateEmail(email); err != nil {
+	if err := validateEmail(email); err != nil { // meldet auch die fehlende Adresse
 		return err
 	}
 	if _, ok := ParseLang(string(lang)); !ok {

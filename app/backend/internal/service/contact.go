@@ -38,7 +38,8 @@ type ContactMessage struct {
 }
 
 // Contact nimmt Nachrichten der öffentlichen Kontaktseite an und stellt sie der Redaktion bereit
-// (Anforderung #4). Einsehbar sind sie nur über die Redaktions-API mit Rolle editor oder admin.
+// (Anforderung #4). Einsehbar sind sie nur über die Redaktions-API mit Rolle marketing oder admin (Ticket #64);
+// dieselben Rollen dürfen einzelne Nachrichten löschen (Ticket #90).
 type Contact struct {
 	q   *store.Queries
 	now func() time.Time

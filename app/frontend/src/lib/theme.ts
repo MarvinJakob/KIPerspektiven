@@ -1,15 +1,17 @@
 import { useEffect, useState } from 'react';
 import { canPersistPreferences } from './consent';
+import { THEME_KEY } from './storageKeys';
 
 /**
  * Helle und dunkle Darstellung (Ticket #20). Die Wahl bleibt nur im Browser gespeichert und gilt
  * für die öffentliche Webseite und die Redaktion (gleicher Schlüssel, gleiche Herkunft).
  * Ohne gespeicherte Wahl folgt die Webseite der Systemeinstellung (Ticket #104); die Redaktion startet hell.
  * public/theme.js setzt das Attribut schon vor dem ersten Zeichnen mit derselben Regel.
+ * Gleichlautend bis auf Systemeinstellung und Einwilligung in app/frontend-redaktion/src/lib/theme.ts.
  */
 export type Theme = 'light' | 'dark';
 
-export const THEME_KEY = 'ki-perspektiven.theme';
+export { THEME_KEY };
 
 const isTheme = (v: unknown): v is Theme => v === 'light' || v === 'dark';
 
@@ -31,6 +33,7 @@ export function systemTheme(): Theme {
   }
 }
 
+/** Gesetztes data-theme (public/theme.js) vor gespeicherter Wahl vor Systemeinstellung. */
 export function currentTheme(): Theme {
   const attr = document.documentElement.getAttribute('data-theme');
   return isTheme(attr) ? attr : storedTheme() ?? systemTheme();
@@ -49,7 +52,10 @@ function storeTheme(theme: Theme) {
   }
 }
 
-/** Aktuelle Darstellung und Umschalter. Ohne gespeicherte Wahl gilt hell (Ticket #53). */
+/**
+ * Aktuelle Darstellung und Umschalter. Ohne gespeicherte Wahl folgt sie der Systemeinstellung (Ticket #104);
+ * gespeichert wird nur mit Einwilligung (lib/consent.ts).
+ */
 export function useTheme(): [Theme, (theme: Theme) => void] {
   const [theme, setTheme] = useState<Theme>(currentTheme);
 

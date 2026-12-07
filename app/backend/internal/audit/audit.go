@@ -1,8 +1,8 @@
 // Package audit enthält die Inhalte des KI-Audits (Anforderungen 8 bis 10): Einführung, Dimensionen,
-// Reifegrade und Prüffragen. Grundlagen: content/KI Readiness.md und content/KI Audit.docx.
-// Die Zuordnung und Anpassungen für Ticket #111 stehen in docs/readiness-inhalte.md. Die Inhalte liegen
-// versioniert in content.json und werden in das Binary eingebettet
-// (docs/adr/0009-audit-inhalte-als-datei-im-repository.md).
+// Reifegrade und Prüffragen. Fachquellen sind die Vorlagen „KI Readiness.md“ und „KI Audit.docx“; sie liegen
+// nicht in diesem Repository. Die Zuordnung und Anpassungen für Ticket #111 stehen in
+// app/docs/readiness-inhalte.md. Die Inhalte liegen versioniert in content.json und werden in das Binary
+// eingebettet (app/docs/adr/0009-audit-inhalte-als-datei-im-repository.md).
 package audit
 
 import (
@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 
 	"ki-web/backend/internal/service"
@@ -271,14 +272,7 @@ func validate(f fileFormat) error {
 	return errors.Join(errs...)
 }
 
-func hasEmpty(ss []string) bool {
-	for _, s := range ss {
-		if s == "" {
-			return true
-		}
-	}
-	return false
-}
+func hasEmpty(ss []string) bool { return slices.Contains(ss, "") }
 
 func sameQuestions(a, b dimensionText) bool {
 	if len(a.Levels) != len(b.Levels) {
@@ -300,7 +294,7 @@ func sameQuestions(a, b dimensionText) bool {
 
 // Overview liefert die Audit-Übersicht in der gewünschten Sprache (sonst Deutsch).
 func (c *Catalog) Overview(lang service.Lang) Overview {
-	o, l, _ := pick(c.overview, lang)
+	o, l := pick(c.overview, lang)
 	out := Overview{
 		Lang: l, Translations: langsOf(c.overview), Intro: o.Intro,
 		Guidance:       strings.Join(append(append([]string{}, o.Guidance...), o.Classification...), "\n\n"),
@@ -331,8 +325,8 @@ func (c *Catalog) Dimension(slug string, lang service.Lang) (Dimension, error) {
 		if d.Slug != slug {
 			continue
 		}
-		t, l, _ := pick(d.Texts, lang)
-		names, _, _ := pick(c.overview, l)
+		t, l := pick(d.Texts, lang)
+		names, _ := pick(c.overview, l)
 		out := Dimension{
 			DimensionSummary: summary(d, lang),
 			Translations:     langsOf(d.Texts),
@@ -351,19 +345,20 @@ func (c *Catalog) Dimension(slug string, lang service.Lang) (Dimension, error) {
 }
 
 func summary(d dimensionEntry, lang service.Lang) DimensionSummary {
-	t, l, _ := pick(d.Texts, lang)
+	t, l := pick(d.Texts, lang)
 	return DimensionSummary{Slug: d.Slug, Lang: l, Title: t.Title, Summary: t.Summary, Category: d.Category, Intro: t.Intro}
 }
 
-// pick wählt die gewünschte Sprache, sonst Deutsch, sonst jede weitere (wie bei Themen und Beiträgen).
-func pick[T any](m map[service.Lang]T, want service.Lang) (T, service.Lang, bool) {
+// pick wählt die gewünschte Sprache, sonst Deutsch, sonst jede weitere (wie bei Themen und Beiträgen), und
+// nennt die gewählte Sprache. Die Prüfung beim Laden stellt sicher, dass die deutsche Fassung vorhanden ist.
+func pick[T any](m map[service.Lang]T, want service.Lang) (T, service.Lang) {
 	for _, l := range append([]service.Lang{want}, service.Langs...) {
 		if v, ok := m[l]; ok {
-			return v, l, true
+			return v, l
 		}
 	}
 	var zero T
-	return zero, "", false
+	return zero, ""
 }
 
 func langsOf[T any](m map[service.Lang]T) []service.Lang {

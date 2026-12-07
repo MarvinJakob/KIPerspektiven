@@ -54,35 +54,11 @@ test.describe('Desktop', () => {
   test.describe('Admin', () => {
     test.use({ storageState: AUTH.admin });
 
-    test('REQ-103-AC1: alle Ziele links in der Seitenleiste, keine oberen Navigationseinträge, aktiver Bereich erkennbar', async ({ page }) => {
-      await page.goto('/redaktion/statistik');
-      expect(await visibleTargets(page)).toEqual(ALL);
-
-      const main = page.locator('main#inhalt');
-      const navBox = (await nav(page).boundingBox())!;
-      const mainBox = (await main.boundingBox())!;
-      expect(navBox.x + navBox.width, 'Seitenleiste liegt links vom Inhalt').toBeLessThanOrEqual(mainBox.x + 1);
-      expect(navBox.height, 'Seitenleiste ist eine senkrechte Leiste').toBeGreaterThan(navBox.width);
-      for (const name of ALL) {
-        await expect(page.getByRole('banner').getByRole('link', { name, exact: true }), `kein oberer Eintrag „${name}“`).toHaveCount(0);
-      }
-
-      const stat = nav(page).getByRole('link', { name: 'Statistik', exact: true });
-      await expect(stat, 'Direktaufruf markiert den Bereich').toHaveAttribute('aria-current', 'page');
-      await expect(nav(page).locator('[aria-current="page"]')).toHaveCount(1);
-      const inactiveBg = await nav(page).getByRole('link', { name: 'Nachrichten', exact: true }).evaluate((e) => getComputedStyle(e).backgroundColor);
-      const activeBg = await stat.evaluate((e) => getComputedStyle(e).backgroundColor);
-      expect(activeBg, 'aktiver Bereich ist visuell hervorgehoben').not.toBe(inactiveBg);
-
-      await nav(page).getByRole('link', { name: 'Nachrichten', exact: true }).click();
-      await expect(page).toHaveURL(/\/redaktion\/nachrichten$/);
-      await expect(nav(page).getByRole('link', { name: 'Nachrichten', exact: true })).toHaveAttribute('aria-current', 'page');
-      await expect(stat).not.toHaveAttribute('aria-current', 'page');
-      await expectNoHorizontalScroll(page);
-    });
-
-    test('REQ-103-AC2: einklappen schafft Platz, Ziele bleiben erreichbar, Zustand bleibt beim Seitenwechsel erhalten', async ({ page }) => {
+    test('REQ-103-AC1 REQ-103-AC2: alle Ziele stehen in der Seitenleiste, der aktive Bereich ist markiert; einklappen schafft Platz, Ziele bleiben erreichbar, Zustand bleibt beim Seitenwechsel erhalten', async ({ page }) => {
       await page.goto('/redaktion/benutzer');
+      expect(await visibleTargets(page)).toEqual(ALL);
+      await expect(nav(page).getByRole('link', { name: 'Benutzer', exact: true }), 'Direktaufruf markiert den Bereich').toHaveAttribute('aria-current', 'page');
+      await expect(nav(page).locator('[aria-current="page"]')).toHaveCount(1);
       const toggle = sidebarToggle(page);
       const main = page.locator('main#inhalt');
       await expect(toggle).toHaveAttribute('aria-expanded', 'true');

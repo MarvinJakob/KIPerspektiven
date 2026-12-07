@@ -24,7 +24,14 @@ RUN npm run build
 FROM golang:1.27-alpine AS backend
 WORKDIR /src/backend
 COPY backend/go.mod backend/go.sum ./
-RUN go mod download
+# Lädt und übersetzt vorab genau die Pakete, die das Binary einbindet. Der Layer bleibt im Build-Cache, solange
+# go.mod und go.sum gleich bleiben; der Build unten übersetzt dann nur noch die eigenen Pakete (#154).
+# `go mod download` lüde zusätzlich alle Module der Werkzeuge aus dem tool-Block von go.mod (sqlc, oapi-codegen).
+# Neue Abhängigkeiten hier ergänzen. Fehlt eine, lädt und übersetzt sie der Build unten; er wird dann nur langsamer.
+RUN CGO_ENABLED=0 go build -trimpath std \
+      github.com/oapi-codegen/runtime github.com/pressly/goose/v3 \
+      golang.org/x/crypto/argon2 golang.org/x/image/draw golang.org/x/image/webp golang.org/x/term \
+      modernc.org/sqlite
 COPY backend ./
 COPY --from=frontend /src/backend/internal/web/dist/public ./internal/web/dist/public
 COPY --from=redaktion /src/backend/internal/web/dist/redaktion ./internal/web/dist/redaktion

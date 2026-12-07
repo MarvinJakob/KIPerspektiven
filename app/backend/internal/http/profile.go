@@ -3,18 +3,15 @@ package httpserver
 import (
 	"context"
 	"errors"
-	"io"
+	"net/http"
 
 	"ki-web/backend/internal/api"
 	"ki-web/backend/internal/auth"
-	"ki-web/backend/internal/media"
 	"ki-web/backend/internal/service"
 )
 
 // Handler für /api/profile (Ticket #64). Jede gültige Sitzung erreicht sie; sie wirken nur auf das eigene
 // Konto der Sitzung. Rollen lassen sich hier nicht ändern.
-
-const msgUnauthenticated = "Anmeldung erforderlich."
 
 func toProfileAPI(p service.Profile) api.Profile {
 	return api.Profile{Email: p.Email, DisplayName: p.DisplayName, Roles: toRolesAPI(p.Roles), Avatar: toAvatar(p.Avatar)}
@@ -63,7 +60,7 @@ func (s *apiServer) ChangePassword(ctx context.Context, req api.ChangePasswordRe
 	}
 	attempt, ok := s.limiter.Reserve(clientIPFrom(ctx))
 	if !ok {
-		return api.ChangePassword429JSONResponse{Message: "Zu viele Fehlversuche. Bitte in 15 Minuten erneut versuchen."}, nil
+		return api.ChangePassword429JSONResponse{Message: msgTooManyFailures}, nil
 	}
 	defer attempt.Cancel()
 	if err := s.passwordChecks.Acquire(ctx); err != nil {
@@ -75,8 +72,11 @@ func (s *apiServer) ChangePassword(ctx context.Context, req api.ChangePasswordRe
 		}
 		return nil, err
 	}
-	err := s.accounts.ChangePassword(ctx, id, req.Body.CurrentPassword, req.Body.NewPassword)
-	s.passwordChecks.Release()
+	err := func() error {
+		// defer gibt den Platz auch nach einem Panic frei; sonst bliebe der einzige Platz dauerhaft belegt.
+		defer s.passwordChecks.Release()
+		return s.accounts.ChangePassword(ctx, id, req.Body.CurrentPassword, req.Body.NewPassword)
+	}()
 	var verr *service.ValidationError
 	switch {
 	case errors.Is(err, service.ErrWrongPassword):
@@ -110,32 +110,14 @@ func (s *apiServer) SetProfileAvatar(ctx context.Context, req api.SetProfileAvat
 	if req.Body == nil {
 		return api.SetProfileAvatar400JSONResponse{BadRequestJSONResponse: api.BadRequestJSONResponse{Message: msgNoBody}}, nil
 	}
-	var stored media.Stored
-	found := false
-	for {
-		part, err := req.Body.NextPart()
-		if errors.Is(err, io.EOF) {
-			break
-		}
-		if err != nil {
-			return api.SetProfileAvatar400JSONResponse{BadRequestJSONResponse: api.BadRequestJSONResponse{Message: msgNoBody}}, nil
-		}
-		if part.FormName() != "file" {
-			continue
-		}
-		found = true
-		stored, err = s.media.Save(part)
-		var uerr *media.UploadError
-		if errors.As(err, &uerr) {
-			return api.SetProfileAvatar422JSONResponse{UnprocessableJSONResponse: api.UnprocessableJSONResponse{Message: uerr.Msg}}, nil
-		}
-		if err != nil {
-			return nil, err
-		}
-		break
-	}
-	if !found {
-		return api.SetProfileAvatar422JSONResponse{UnprocessableJSONResponse: api.UnprocessableJSONResponse{Message: "Bitte eine Bilddatei auswählen."}}, nil
+	stored, status, msg, err := s.saveUpload(req.Body)
+	switch {
+	case err != nil:
+		return nil, err
+	case status == http.StatusBadRequest:
+		return api.SetProfileAvatar400JSONResponse{BadRequestJSONResponse: api.BadRequestJSONResponse{Message: msg}}, nil
+	case status != 0:
+		return api.SetProfileAvatar422JSONResponse{UnprocessableJSONResponse: api.UnprocessableJSONResponse{Message: msg}}, nil
 	}
 	p, old, err := s.accounts.SetAvatar(ctx, id.UserID, stored)
 	if err != nil {

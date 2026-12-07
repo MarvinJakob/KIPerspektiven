@@ -10,11 +10,9 @@ import { Blog } from './Blog';
 
 // Fidelity-Tests zu REQ-75-AC1 und REQ-75-AC3 bis REQ-75-AC6 (Ticket #75) über die Blogübersicht mit
 // simulierter API. Sollwerte und Texte stammen aus Ticket und Spezifikation, nicht aus dem Anwendungscode.
+// Die Tests laufen auf Deutsch; die Übersicht unterscheidet die Sprachen nur über Texte und den Parameter `lang`.
 
-const TEXT = {
-  de: { more: 'Weitere Beiträge laden', loading: 'Weitere Beiträge werden geladen …', error: 'Weitere Beiträge konnten nicht geladen werden.', retry: 'Erneut versuchen' },
-  en: { more: 'Load more posts', loading: 'Loading more posts …', error: 'More posts could not be loaded.', retry: 'Try again' },
-} as const;
+const T = { more: 'Weitere Beiträge laden', loading: 'Weitere Beiträge werden geladen …', error: 'Weitere Beiträge konnten nicht geladen werden.', retry: 'Erneut versuchen' } as const;
 
 const summary = (n: number) => ({
   slug: `beitrag-${n}`,
@@ -124,8 +122,8 @@ const cursorOf = (u: URL) => u.searchParams.get('cursor');
 const settle = () => act(async () => void (await new Promise((r) => setTimeout(r, 0))));
 const until = (fn: () => void) => vi.waitFor(fn, { timeout: 2000, interval: 5 });
 
-describe.each(['de', 'en'] as const)('Blogübersicht %s', (lang) => {
-  const T = TEXT[lang];
+describe('Blogübersicht', () => {
+  const lang = 'de';
 
   it('REQ-75-AC1: Erstabruf ohne cursor zeigt die 20 neuesten mit Detail-Links, lädt ohne Listenende nichts nach', async () => {
     replies.push({ status: 200, body: { items: range(45, 26), nextCursor: 'c1' } });

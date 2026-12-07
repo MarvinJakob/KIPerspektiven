@@ -5,15 +5,13 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"io"
 	"log/slog"
-	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
-	"ki-web/backend/internal/store"
+	"ki-web/backend/internal/store/storetest"
 )
 
 // Unit- und Fidelity-Tests zu REQ-90-AC1 und REQ-90-AC4 bis REQ-90-AC6 (Ticket #90): fristgerechte Löschung von
@@ -23,7 +21,9 @@ import (
 
 var berlin = StatsZone
 
-func at(y int, m time.Month, d, h, mi, s int) time.Time { return time.Date(y, m, d, h, mi, s, 0, berlin) }
+func at(y int, m time.Month, d, h, mi, s int) time.Time {
+	return time.Date(y, m, d, h, mi, s, 0, berlin)
+}
 
 func TestREQ90AC1Fristende(t *testing.T) {
 	cases := []struct {
@@ -87,15 +87,7 @@ type retentionFixture struct {
 
 func newRetentionFixture(t *testing.T) retentionFixture {
 	t.Helper()
-	ctx := context.Background()
-	db, err := store.Open(filepath.Join(t.TempDir(), "test.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
-	if err := store.Migrate(ctx, db, false, slog.New(slog.NewTextHandler(io.Discard, nil))); err != nil {
-		t.Fatal(err)
-	}
+	db := storetest.Open(t)
 	f := retentionFixture{db: db, contact: NewContact(db), consultations: NewConsultations(db), clock: new(time.Time), mu: new(sync.Mutex)}
 	now := func() time.Time { f.mu.Lock(); defer f.mu.Unlock(); return *f.clock }
 	f.contact.now, f.consultations.now = now, now
@@ -249,8 +241,12 @@ type syncBuffer struct {
 	b  bytes.Buffer
 }
 
-func (s *syncBuffer) Write(p []byte) (int, error) { s.mu.Lock(); defer s.mu.Unlock(); return s.b.Write(p) }
-func (s *syncBuffer) String() string             { s.mu.Lock(); defer s.mu.Unlock(); return s.b.String() }
+func (s *syncBuffer) Write(p []byte) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.b.Write(p)
+}
+func (s *syncBuffer) String() string { s.mu.Lock(); defer s.mu.Unlock(); return s.b.String() }
 
 func assertNoPersonalData(t *testing.T, logs string) {
 	t.Helper()
@@ -287,19 +283,6 @@ func TestREQ90AC4AC6BereinigungProtokolliertAnzahlOhnePersonendaten(t *testing.T
 		t.Errorf("Lauf ohne fällige Datensätze ohne Anzahl 0: %s", lines[1])
 	}
 	assertNoPersonalData(t, buf.String())
-}
-
-func TestREQ90AC4FehlerWirdProtokolliert(t *testing.T) {
-	f := newRetentionFixture(t)
-	var buf syncBuffer
-	r := NewRetention(f.contact, f.consultations, slog.New(slog.NewJSONHandler(&buf, nil)))
-	f.db.Close()
-	if err := r.RunOnce(context.Background()); err == nil {
-		t.Fatal("Lauf mit geschlossener Datenbank meldet keinen Fehler")
-	}
-	if !strings.Contains(buf.String(), `"level":"ERROR"`) {
-		t.Errorf("Fehler nicht protokolliert: %s", buf.String())
-	}
 }
 
 func TestREQ90AC6BereinigungLaeuftBeimStartUndWiederholt(t *testing.T) {

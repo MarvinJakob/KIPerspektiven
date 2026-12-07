@@ -3,16 +3,22 @@
 // mit PR, geprüftem PR-Head, Commit auf main und Release-Gate-Lauf. Den Boardstatus setzt der verantwortliche Agent.
 import { pathToFileURL } from 'node:url';
 
+/**
+ * Ticketnummern nach Refs/Closes/Fixes/Resolves, auch als Liste („#7, #8 und #9“), ohne Dopplungen. Bloße
+ * Erwähnungen wie „(#12 ist nur erwähnt)“ zählen nicht.
+ */
 export function referencedIssues(body) {
   const numbers = [...String(body ?? '').matchAll(/\b(?:refs|closes|fixes|resolves)\s+((?:#\d+(?:\s*,\s*|\s+und\s+|\s+and\s+)?)+)/gi)]
     .flatMap((m) => [...m[1].matchAll(/#(\d+)/g)].map((n) => Number(n[1])));
   return [...new Set(numbers)];
 }
 
+/** Der gemergte PR, dessen Merge-Commit der Commit auf main ist; `undefined` bei einem direkten Push. */
 export function mergedPull(pulls, commit) {
   return pulls.find((p) => p.merged_at && p.merge_commit_sha === commit);
 }
 
+/** Text des Übergabekommentars; die Lauf-URL dient zugleich als Merkmal, um doppelte Kommentare zu vermeiden. */
 export function handoverComment({ pull, commit, runUrl }) {
   return [
     '**Release Gate gestartet**',

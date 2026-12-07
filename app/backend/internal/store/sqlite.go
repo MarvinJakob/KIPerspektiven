@@ -1,3 +1,5 @@
+// Package store öffnet, migriert und sichert die SQLite-Datenbank (sqlite.go) und enthält die Abfragen, die
+// sqlc aus queries.sql erzeugt (*.gen.go, nicht von Hand ändern).
 package store
 
 import (

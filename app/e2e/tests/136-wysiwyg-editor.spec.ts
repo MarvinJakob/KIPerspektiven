@@ -4,10 +4,12 @@ import { AUTH, expect, pngImage, test, uid, type Session } from '../support/fixt
 
 // Anforderung #136: aktuelle Artikel im WYSIWYG-Editor mit Werkzeugleiste.
 // Sollwerte: Spezifikation REQ-136 und die Inhalte der Artikel aus #18 und #19.
+// Die Überführung der beiden Artikel und die Ablehnung unzulässiger Linkziele und Bildadressen prüfen die Go-Tests
+// TestREQ136… in app/backend/internal/service/articles_wysiwyg_test.go; die öffentliche Darstellung der Artikel
+// prüfen 18-vibe-coding.spec.ts und 19-softwareentwicklung.spec.ts.
 const api = '/api/admin/articles';
 const editorial = '/redaktion/themenartikel';
 const mod = process.platform === 'darwin' ? 'Meta' : 'Control';
-const plain = (s: string) => s.replace(/­/g, '').replace(/\s+/g, ' ').trim();
 
 interface Summary { id: number; title: string }
 const imported = async (editor: Session) => {
@@ -19,102 +21,6 @@ const imported = async (editor: Session) => {
   }
   return bySlug;
 };
-
-test('REQ-136-AC1/AC4: beide Artikel liegen in der Redaktion und bleiben unter ihrer Themenadresse erreichbar', async ({ editor, request, page }) => {
-  const articles = await imported(editor);
-  expect(Object.keys(articles).sort()).toEqual(['softwareentwicklung', 'vibe-coding']);
-  expect(plain(articles['softwareentwicklung'].de.title)).toBe('KI in der Softwareentwicklung');
-  expect(articles['softwareentwicklung'].en.title).toBe('AI in Software Development');
-  expect([articles['vibe-coding'].de.title, articles['vibe-coding'].en.title]).toEqual(['Vibe Coding', 'Vibe Coding']);
-  for (const lang of ['de', 'en']) {
-    const listed = ((await (await request.get(`/api/articles?lang=${lang}`)).json()) as { items: Summary[] }).items.map((i) => i.id);
-    for (const [slug, article] of Object.entries(articles)) {
-      expect(listed, 'kein zweiter Eintrag in Navigation und Startseite').not.toContain(article.id);
-      const res = await request.get(`/api/topics/${slug}/article?lang=${lang}`);
-      expect(res.status()).toBe(200);
-      expect((await res.json()).content.title).toBe(article[lang].title);
-    }
-  }
-  expect((await request.get('/api/topics/ai-audit/article?lang=de')).status()).toBe(404);
-  // Verweise von Startseite und Footer führen weiter zur Themenadresse und dort zum Artikel.
-  await page.goto('/de');
-  await page.locator('footer a[href="/de/themen/vibe-coding"]').click();
-  await expect(page).toHaveURL(/\/de\/themen\/vibe-coding$/);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Vibe Coding');
-  await expect(page.locator('#vc-prompt')).toContainText('Prompt Engineering');
-});
-
-test('REQ-136-AC2/AC3/AC15: Kopf, Aufbau und Gestaltung der überführten Artikel auf Desktop und mobil', async ({ page }) => {
-  const head = {
-    'vibe-coding': { de: ['Vibe Coding', 'Stand: 16. November 2026', 'ca. 9 Min. Lesezeit'], en: ['Vibe Coding', 'Updated: 16 November 2026', 'approx. 10 min read'] },
-    softwareentwicklung: { de: ['KI in der Softwareentwicklung', 'Stand: 16. November 2026', 'ca. 4 Min. Lesezeit'], en: ['AI in Software Development', 'Updated: 16 November 2026', 'approx. 4 min read'] },
-  } as const;
-  for (const [slug, langs] of Object.entries(head)) {
-    for (const [lang, [title, stand, time]] of Object.entries(langs)) {
-      await page.goto(`/${lang}/themen/${slug}`);
-      await expect.poll(async () => plain(await page.getByRole('heading', { level: 1 }).innerText())).toBe(title);
-      const byline = page.locator('.article-head .byline');
-      await expect(byline.locator('strong')).toHaveText('Marvin Jakob');
-      await expect(byline.locator('time')).toHaveText(stand);
-      await expect(byline).toContainText(time);
-    }
-  }
-  const columns = (l: Locator) => l.evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length);
-  const noOverflow = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
-
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/de/themen/vibe-coding');
-  // Magazin: fünf nummerierte Abschnitte zweispaltig auf abgesetzter Fläche, Übersicht mit fünf Sprungzielen, Fazit-Box.
-  await expect(page.locator('.vc-perspectives > section.vc-perspective')).toHaveCount(5);
-  await expect(page.locator('.vc-number')).toHaveText(['01', '02', '03', '04', '05']);
-  expect(await columns(page.locator('#vc-prompt'))).toBe(2);
-  await expect(page.locator('.vc-index a')).toHaveCount(5);
-  // Die Einträge der Übersicht behalten die Textfarbe; nur Links im Fließtext sind farbig.
-  const color = (l: Locator) => l.evaluate((el) => getComputedStyle(el).color);
-  expect(await color(page.locator('.vc-index a strong').first())).toBe(await color(page.locator('.article-head h1')));
-  await expect(page.locator('figure.vc-example')).toHaveCount(6);
-  await expect(page.locator('blockquote.vc-quote')).toHaveText('Humans should review ideas, not code.');
-  await expect(page.locator('section.vc-conclusion .eyebrow')).toHaveText('Fazit');
-  const frame = await page.locator('#vc-harness figure.article-figure').evaluate((el) => getComputedStyle(el).backgroundColor);
-  expect(frame, 'Grafik auf heller Fläche (#41)').toBe('rgb(255, 255, 255)');
-  expect(await noOverflow()).toBe(true);
-
-  await page.goto('/de/themen/softwareentwicklung');
-  // Breiter Lesefluss: Einleitung, Verweis, Zitatüberschrift, zwei Grafiken, Meinungsaufruf.
-  await expect(page.locator('.article-body > section')).toHaveCount(5);
-  await expect(page.locator('.article-body p.article-lead')).toHaveCount(1);
-  await expect(page.locator('a.related-link')).toHaveAttribute('href', '/de/themen/vibe-coding');
-  await expect(page.locator('h2.quote-heading')).toContainText('„Das ist der Weg!“');
-  await expect(page.locator('h2.quote-heading small')).toHaveText('– Din Djarin');
-  await expect(page.locator('.article-body figure.article-figure img')).toHaveCount(2);
-  await expect(page.locator('section.opinion a')).toHaveAttribute('href', '/de/kontakt');
-  expect(await columns(page.locator('section.opinion'))).toBe(3);
-  const body = await page.locator('.article-body').boundingBox();
-  expect(body!.width, 'voller Inhaltsrahmen (#57)').toBeGreaterThan(1000);
-  expect(await noOverflow()).toBe(true);
-
-  await page.setViewportSize({ width: 375, height: 800 });
-  for (const slug of ['softwareentwicklung', 'vibe-coding']) {
-    await page.goto(`/de/themen/${slug}`);
-    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-    expect(await noOverflow(), slug).toBe(true);
-    await expect(page.locator('nav.toc .toc-toggle'), 'mobiles Inhaltsverzeichnis (#98)').toBeVisible();
-  }
-  expect(await columns(page.locator('#vc-prompt'))).toBe(1);
-});
-
-test('REQ-136-AC9/AC10: Backend weist unzulässige Linkziele und fremde Bildadressen ab', async ({ editor }) => {
-  const send = (blocks: unknown[]) => editor.send('POST', api, { status: 'draft', de: { title: 'Prüfung ' + uid(), blocks } });
-  for (const blocks of [
-    [{ kind: 'paragraph', text: 'Hier', spans: [{ start: 0, end: 4, href: 'javascript:alert(1)' }] }],
-    [{ kind: 'related', label: 'L', text: 'T', href: '//example.org' }],
-    [{ kind: 'image', src: 'https://example.org/x.png', alt: 'Bild' }],
-  ]) {
-    const res = await send(blocks);
-    expect(res.status(), JSON.stringify(blocks)).toBe(422);
-    expect((await res.json()).message).not.toBe('');
-  }
-});
 
 test.describe('Redaktionsoberfläche', () => {
   test.use({ storageState: AUTH.editor });
@@ -139,29 +45,6 @@ test.describe('Redaktionsoberfläche', () => {
   };
   const insert = (page: Page, element: string) => toolbar(page).getByLabel('Element einfügen').selectOption({ label: element });
   const slot = (block: Locator, role: string) => block.locator(`[data-role="${role}"]`);
-
-  test('REQ-136-AC1/AC6: überführter Artikel öffnet sich formatiert in beiden Sprachfassungen', async ({ page, editor }) => {
-    const { 'vibe-coding': vc } = await imported(editor);
-    await page.goto(editorial);
-    await expect(page.getByRole('link', { name: /KI in der Software.?entwicklung/ })).toBeVisible();
-    await page.getByRole('link', { name: 'Vibe Coding', exact: true }).click();
-    await expect(page).toHaveURL(new RegExp(`themenartikel/${vc.id}$`));
-    await expect(page.getByLabel('Titel', { exact: true })).toHaveValue('Vibe Coding');
-    await expect(page.getByLabel('Untertitel')).toHaveValue(/^Willkommen beim Vibe Coding/);
-    await expect(page.getByLabel('Layout')).toHaveValue('magazine');
-    await expect(page.getByText('/de/themen/vibe-coding')).toBeVisible();
-    const doc = content(page);
-    // WYSIWYG: Abschnitte, Beispielkästen, Kernaussage, Grafik und Fazit-Box erscheinen als gestaltete Elemente.
-    await expect(doc.locator('section[data-kind="section"]')).toHaveCount(5);
-    await expect(slot(doc.locator('section[data-kind="section"]').first(), 'eyebrow')).toHaveText('Prompt Engineering');
-    await expect(doc.locator('[data-kind="example"]')).toHaveCount(6);
-    await expect(doc.locator('blockquote[data-kind="statement"]')).toHaveText('Humans should review ideas, not code.');
-    await expect(doc.locator('img[src="/artikelbild-harness.png"]')).toBeVisible();
-    await expect(slot(doc.locator('[data-kind="conclusion"]'), 'eyebrow')).toHaveText('Fazit');
-    await page.getByLabel('Sprachfassung').selectOption('en');
-    await expect(page.getByLabel('Untertitel')).toHaveValue(/^Welcome to Vibe Coding/);
-    await expect(slot(content(page).locator('[data-kind="conclusion"]'), 'eyebrow')).toHaveText('Conclusion');
-  });
 
   test('REQ-136-AC5/AC12: Öffnen und Speichern ohne Änderung lässt den gespeicherten Inhalt gleich', async ({ page, editor }) => {
     const articles = await imported(editor);
@@ -305,13 +188,6 @@ test.describe('Redaktionsoberfläche', () => {
     await expect(page).toHaveURL(/themenartikel\/neu$/);
     await figure.getByLabel('Alternativtext').fill('Grafik');
     await figure.getByLabel('Bildunterschrift').fill('Skizze');
-
-    // REQ-136-AC7: Die Leiste bleibt beim Scrollen durch den Artikel sichtbar.
-    await page.setViewportSize({ width: 1280, height: 420 });
-    await figure.scrollIntoViewIfNeeded();
-    await page.mouse.wheel(0, 2000);
-    await expect(tool(page, 'Fett')).toBeInViewport();
-    await page.setViewportSize({ width: 1280, height: 800 });
 
     await save(page, 'Veröffentlichen');
     const id = await articleId(page);
@@ -462,43 +338,5 @@ test.describe('Redaktionsoberfläche', () => {
     } finally {
       await editor.send('DELETE', `${api}/${id}`);
     }
-  });
-
-  test('REQ-136-AC13: Werkzeugleiste auf 375 px ohne horizontales Scrollen, mit Namen und Zustand', async ({ page }) => {
-    await page.setViewportSize({ width: 375, height: 800 });
-    await page.goto(editorial + '/neu');
-    await content(page).click();
-    await page.keyboard.type('Mobil');
-    const buttons = toolbar(page).getByRole('button');
-    await expect(buttons).toHaveCount(12);
-    for (const button of await buttons.all()) {
-      await expect(button).toBeVisible();
-      expect((await button.getAttribute('aria-label')) ?? (await button.innerText())).not.toBe('');
-      const box = (await button.boundingBox())!;
-      expect(box.x >= 0 && box.x + box.width <= 375, 'Schaltfläche liegt im sichtbaren Bereich').toBe(true);
-    }
-    for (const name of ['Fett', 'Kursiv', 'Unterstrichen', 'Aufzählung', 'Nummerierte Liste']) {
-      await expect(tool(page, name)).toHaveAttribute('aria-pressed', 'false');
-    }
-    await tool(page, 'Aufzählung').click();
-    await expect(tool(page, 'Aufzählung')).toHaveAttribute('aria-pressed', 'true');
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  });
-
-  test('REQ-136-AC14: Warnung vor dem Verlassen mit ungespeicherten Änderungen', async ({ page }) => {
-    await page.goto(editorial + '/neu');
-    await expect(content(page)).toBeVisible();
-    // Ohne Änderung lädt die Seite ohne Rückfrage neu.
-    let dialogs = 0;
-    page.on('dialog', (d) => { dialogs++; void d.dismiss(); });
-    await page.reload();
-    await expect(content(page)).toBeVisible();
-    expect(dialogs).toBe(0);
-    await content(page).click();
-    await page.keyboard.type('Ungespeichert');
-    const asked = page.waitForEvent('dialog');
-    void page.reload().catch(() => {});
-    expect((await asked).type()).toBe('beforeunload');
-    await expect(content(page)).toContainText('Ungespeichert');
   });
 });

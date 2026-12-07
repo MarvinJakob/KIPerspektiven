@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { client, ME_KEY, unwrap } from './client';
+import { client, fileBody, ME_KEY, unwrap } from './client';
 import type { components } from './schema';
 
 export type Profile = components['schemas']['Profile'];
@@ -29,18 +29,7 @@ export const useSaveDisplayName = () =>
   useProfileMutation((displayName: string) => unwrap(client.PATCH('/api/profile', { body: { displayName } })));
 
 export const useUploadAvatar = () =>
-  useProfileMutation((file: File) =>
-    unwrap(
-      client.PUT('/api/profile/avatar', {
-        body: { file: file.name },
-        bodySerializer: () => {
-          const fd = new FormData();
-          fd.append('file', file, file.name);
-          return fd;
-        },
-      }),
-    ),
-  );
+  useProfileMutation((file: File) => unwrap(client.PUT('/api/profile/avatar', fileBody(file))));
 
 export const useChangePassword = () =>
   useMutation({

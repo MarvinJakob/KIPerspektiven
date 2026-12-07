@@ -123,6 +123,17 @@ test('REQ-55-AC1: Backend wählt das Go-Paket der Datei und alle Specs', () => {
   assert.equal(select(['app/backend/go.mod']).backend, 'all');
 });
 
+test('REQ-154-AC3: Go-Tests und ihre Testdaten wählen nur das Go-Paket, keine Specs; zusammen mit Anwendungscode bleiben alle Specs', () => {
+  const plan = select(['app/backend/internal/service/a_test.go', 'app/backend/internal/service/testdata/vorlage.md']);
+  assert.deepEqual(plan.backend, ['internal/service']);
+  assert.deepEqual(select(['app/backend/internal/store/storetest/storetest.go']).e2e, [], 'Testhilfspaket storetest');
+  assert.deepEqual(plan.e2e, []);
+  assert.ok(plan.reasons.every((r) => r.rule.includes('nur Go-Tests')), JSON.stringify(plan.reasons));
+  assert.equal(select(['app/backend/internal/service/a_test.go', 'app/backend/internal/service/a.go']).e2e, 'all');
+  // Namensähnliche Anwendungsdateien zählen nicht als Test.
+  assert.equal(select(['app/backend/internal/service/contest.go']).e2e, 'all');
+});
+
 test('REQ-55-AC1: OpenAPI-Vertrag betrifft Backend, Frontend-Unit-Tests und alle Specs', () => {
   const plan = select(['app/api/openapi.yaml']);
   assert.equal(plan.backend, 'all');

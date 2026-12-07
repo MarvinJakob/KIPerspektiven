@@ -11,7 +11,7 @@ import { Icon } from './Icon';
 
 /**
  * Gemeinsame Kopfzeile aller öffentlichen Seiten (Anforderungen 2 und 7) als schwebende Kapsel im
- * cimt × Apple-Design (DESIGN_CIMT.md, Abschnitte 4 bis 6). Der Glaseffekt entsteht allein per CSS.
+ * cimt × Apple-Design (DESIGN.md, Abschnitte 4 bis 6). Der Glaseffekt entsteht allein per CSS.
  *
  * Bis 650 px Breite klappt ein Menübutton Navigation und Sprachwahl auf; Darstellung und Kontomenü (#121)
  * bleiben in der oberen Zeile. Das Menü schließt bei Linkwahl, Seitenwechsel, Klick außerhalb,
@@ -119,7 +119,7 @@ export function Header() {
   );
 }
 
-/** Wortmarke „ki.“ mit orangefarbenem Punkt, rein dekorativ (DESIGN_CIMT.md, Abschnitt 4). */
+/** Wortmarke „ki.“ mit orangefarbenem Punkt, rein dekorativ (DESIGN.md, Abschnitt 4). */
 export function BrandMark() {
   return (
     <span className="brand-mark" aria-hidden="true">
@@ -188,7 +188,7 @@ function TopicsMenu({ active }: { active: boolean }) {
         <span>{t('nav.topics')}</span>
         <Icon name="chevDown" className="chev" strokeWidth={2} />
       </button>
-      {/* Opake Fläche: Glas bleibt der Navigationskapsel vorbehalten (DESIGN_CIMT.md, Abschnitt 5). */}
+      {/* Opake Fläche: Glas bleibt der Navigationskapsel vorbehalten (DESIGN.md, Abschnitt 5). */}
       <div className={`popover${open ? ' is-open' : ''}`} id={menuId}>
         <ul className="menu-list" ref={listRef}>
           {topics?.filter((tp) => tp.slug !== AUDIT_TOPIC).map((tp) => {

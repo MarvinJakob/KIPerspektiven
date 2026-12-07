@@ -14,6 +14,9 @@ export class ApiError extends Error {
 
 export const isStatus = (e: unknown, status: number) => e instanceof ApiError && e.status === status;
 
+/** Meldung des Backends bei einem abgelehnten Aufruf (Status unter 500), sonst der allgemeine Ersatztext. */
+export const failure = (e: unknown, fallback: string) => (e instanceof ApiError && e.status < 500 ? e.message : fallback);
+
 // CSRF-Token der aktuellen Sitzung. Es kommt aus /api/auth/me bzw. der Anmeldung und geht bei jedem
 // schreibenden Aufruf im Header X-CSRF-Token mit (ARCHITECTURE.md, Abschnitt 4).
 let csrfToken = '';
@@ -35,6 +38,10 @@ client.use({
   },
 });
 
+/**
+ * Daten einer Antwort oder ApiError mit Status und Meldung des Backends. Bei Antworten ohne Inhalt (etwa nach dem
+ * Löschen) ist das Ergebnis `undefined`.
+ */
 export async function unwrap<T>(p: Promise<{ data?: T; error?: unknown; response: Response }>): Promise<T> {
   const { data, error, response } = await p;
   if (!response.ok) {
@@ -43,6 +50,19 @@ export async function unwrap<T>(p: Promise<{ data?: T; error?: unknown; response
   }
   return data as T;
 }
+
+/**
+ * Anfrageteile für das Hochladen einer Datei als multipart/form-data (Feld `file`). Den Content-Type mit Boundary
+ * setzt der Browser.
+ */
+export const fileBody = (file: File) => ({
+  body: { file: file.name },
+  bodySerializer: () => {
+    const data = new FormData();
+    data.append('file', file, file.name);
+    return data;
+  },
+});
 
 export const ME_KEY = ['me'] as const;
 

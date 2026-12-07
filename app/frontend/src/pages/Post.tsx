@@ -61,7 +61,7 @@ export function PostPage() {
           </div>
         )}
         <div className="container prose" lang={contentLang}>
-          {/* Markdown ohne rohes HTML (ARCHITECTURE.md, Abschnitt 3) */}
+          {/* Markdown ohne rohes HTML: Der Beitragstext stammt aus der Redaktion und wird nur als Markdown dargestellt. */}
           <Markdown skipHtml>{p.bodyMarkdown}</Markdown>
         </div>
       </article>

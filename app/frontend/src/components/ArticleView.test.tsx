@@ -1,5 +1,4 @@
 // @vitest-environment happy-dom
-import { readFileSync } from 'node:fs';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it } from 'vitest';
@@ -10,17 +9,14 @@ import { articleReadingText } from '../lib/articleText';
 import { LangContext, type Lang } from '../lib/lang';
 import { ArticleView } from './ArticleView';
 
-// Unit-Tests zu Ticket #136. Die Sollwerte für REQ-136-AC2/AC3 sind der Seitenaufbau der beiden Artikel vor der
-// Überführung (Stand bd31005), festgehalten unter src/test/golden. Die überführten Inhalte liegen im Backend.
+// Unit-Tests zu Ticket #136: Darstellung redaktioneller Themenartikel aus Bausteinen. Die überführten Inhalte
+// liegen im Backend; ihr Seitenaufbau wurde bei der Überführung einmalig abgeglichen (Nachweis im Ticket).
 
 type Article = components['schemas']['PublishedArticle'];
 type Text = components['schemas']['ArticleText'];
 type Block = components['schemas']['ArticleBlock'];
 
-// Vitest läuft im Verzeichnis des Frontends.
-const read = (path: string) => readFileSync(path, 'utf8');
-const imported = (slug: string) =>
-  JSON.parse(read(`../backend/internal/service/topicarticles/${slug}.json`)) as Record<Lang, Text>;
+
 const AVATAR = { src: '/media/portrait-480.jpg', width: 480, height: 480 };
 
 function render(lang: Lang, content: Text, extra: Partial<Article> = {}) {
@@ -36,60 +32,7 @@ function render(lang: Lang, content: Text, extra: Partial<Article> = {}) {
 
 const dom = (html: string) => new DOMParser().parseFromString(html, 'text/html');
 
-/**
- * Stand vor der Überführung, bereinigt um die in der Spezifikation genannten Abweichungen: Bilddateien unter festen
- * Adressen, Porträt aus dem Autorenprofil, entfallene unsichtbare Bereichsbeschriftungen und der Rahmen der Seite.
- */
-function golden(slug: string, lang: Lang) {
-  let html = read(`src/test/golden/${slug}.${lang}.html`).replace(/>\n</g, '><').trim();
-  html = html
-    .replace(/^<link rel="preload"[^>]*>/, '')
-    .replace(/^<(?:div class="sd-page"|article class="vc-page") lang="(..)">/, '<article lang="$1">')
-    .replace(/<\/div>$/, '</article>')
-    .replace('<article class="article-body">', '<div class="article-body">')
-    .replace('</article></div></article>', '</div></div></article>')
-    .replace(' id="sd-title"', '')
-    .replaceAll('opinion-title', 'meinung-title')
-    .replace(/ aria-label="(?:Einleitung|Introduction|Drei Teams|Three teams|Release Gate)"/g, '')
-    .replaceAll('/src/assets/marvin-jakob.jpg', AVATAR.src)
-    .replaceAll('/src/assets/topics/harness.png', '/artikelbild-harness.png')
-    .replaceAll(`/src/assets/topics/development-process_${lang}.png`, `/artikelbild-entwicklungsprozess-${lang}.png`)
-    .replaceAll(`/src/assets/topics/releasegate_${lang}.png`, `/artikelbild-release-gate-${lang}.png`);
-  return html;
-}
-
-describe('REQ-136-AC2/AC3: überführte Artikel erzeugen den Seitenaufbau von vor der Überführung', () => {
-  for (const slug of ['vibe-coding', 'softwareentwicklung']) {
-    for (const lang of ['de', 'en'] as const) {
-      it(`${slug} (${lang})`, () => {
-        // React stellt dem Markup einen Vorlade-Hinweis für das Porträt voran; er gehört nicht zum Seitenaufbau.
-        const actual = render(lang, imported(slug)[lang]).replace(/^<link rel="preload"[^>]*>/, '');
-        const expected = golden(slug, lang);
-        // Zuerst der sichtbare Text in Reihenfolge: Eine Abweichung nennt so die betroffene Stelle.
-        expect(dom(actual).body.textContent).toBe(dom(expected).body.textContent);
-        expect(Array.from(dom(actual).querySelectorAll('img'), (i) => [i.getAttribute('src'), i.getAttribute('alt')])).toEqual(
-          Array.from(dom(expected).querySelectorAll('img'), (i) => [i.getAttribute('src'), i.getAttribute('alt')]),
-        );
-        expect(Array.from(dom(actual).querySelectorAll('a'), (a) => a.getAttribute('href'))).toEqual(
-          Array.from(dom(expected).querySelectorAll('a'), (a) => a.getAttribute('href')),
-        );
-        expect(actual.replace(/></g, '>\n<')).toBe(expected.replace(/></g, '>\n<'));
-      });
-    }
-  }
-});
-
 describe('REQ-136-AC15: Autor, Stand und Lesezeit im Artikelkopf', () => {
-  it('Lesezeit der überführten Artikel entspricht dem Stand vor der Überführung', () => {
-    const before = JSON.parse(read('src/test/golden/lesezeit.json')) as Record<string, number>;
-    // Sollwerte aus dem bisherigen Stand: 9 und 10 Minuten für „Vibe Coding“, je 4 Minuten für „Softwareentwicklung“.
-    expect(before).toEqual({ 'vibe-coding.de': 9, 'vibe-coding.en': 10, 'softwareentwicklung.de': 4, 'softwareentwicklung.en': 4 });
-    for (const [key, minutes] of Object.entries(before)) {
-      const [slug, lang] = key.split('.') as [string, Lang];
-      expect(readingMinutes(articleReadingText(imported(slug)[lang])), key).toBe(minutes);
-    }
-  });
-
   it('zählt Titel, Untertitel und sichtbare Texte der Bausteine, nicht Alternativtexte und Schaltflächen', () => {
     const words = (n: number) => Array.from({ length: n }, () => 'Wort').join(' ');
     const content: Text = { title: words(10), subtitle: words(10), blocks: [

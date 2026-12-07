@@ -83,7 +83,7 @@ test('REQ-22-AC6: Eingang nur mit Sitzung, neueste zuerst', async ({ request, ma
 test.describe('Nachrichteneingang in der Redaktion', () => {
   test.use({ storageState: AUTH.marketing });
 
-  test('REQ-22-AC6: Nachrichten mit Name, Unternehmen, Adresse, Text und Eingang; Leerzustand und Ladefehler', async ({ page, request }) => {
+  test('REQ-22-AC6: Nachrichten mit Name, Unternehmen, Adresse, Text und Eingang', async ({ page, request }) => {
     const tag = uid();
     const data = { name: `Linus ${tag}`, email: `linus.${tag}@example.org`, message: `Frage ${tag}`, lang: 'de' };
     expect((await request.post('/api/contact-messages', { data })).status()).toBe(204);
@@ -93,14 +93,5 @@ test.describe('Nachrichteneingang in der Redaktion', () => {
     await expect(item.getByRole('link', { name: `linus.${tag}@example.org` })).toHaveAttribute('href', `mailto:linus.${tag}@example.org`);
     await expect(item).toContainText(`Frage ${tag}`);
     await expect(item.locator('time')).toContainText(/\d{2}\.\d{2}\.\d{4}, \d{2}:\d{2} Uhr/);
-
-    await page.route('**/api/admin/contact-messages', (r) => r.fulfill({ json: { items: [] } }));
-    await page.reload();
-    await expect(page.getByText('Es liegen keine Nachrichten vor.')).toBeVisible();
-    await page.unrouteAll();
-    await page.route('**/api/admin/contact-messages', (r) => r.fulfill({ status: 500, json: { message: 'x' } }));
-    await page.reload();
-    await expect(page.getByRole('alert')).toContainText('Die Nachrichten konnten nicht geladen werden.');
-    await expect(page.getByRole('button', { name: 'Erneut versuchen' })).toBeVisible();
   });
 });

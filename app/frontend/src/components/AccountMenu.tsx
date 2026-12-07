@@ -1,9 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { useLang } from '../lib/lang';
+import { EDITORIAL_SIGN_IN } from '../lib/paths';
 import { Icon } from './Icon';
-
-/** Anmeldeseite der Redaktion. Das Backend leitet angemeldete Konten von dort zur Startseite ihrer Rolle weiter. */
-export const EDITORIAL_SIGN_IN = '/redaktion/anmelden';
 
 /**
  * Kontosymbol der Kopfzeile mit Kontomenü (Ticket #121, löst den Anmeldedialog aus #109 und #114 ab; seit #130

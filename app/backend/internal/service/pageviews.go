@@ -54,10 +54,10 @@ func (s *Statistics) ConfigurePageViewCounting(ctx context.Context, key []byte) 
 		now := s.now()
 		// Auch nach manuellem Zuruecksetzen der Metadaten koennen alte Tageswerte bestehen.
 		// Deren Vereinigung mit dem neuen Bestand ist fuer diesen Tag nicht rekonstruierbar.
-		if err := q.InvalidatePageViewDay(ctx, now.In(StatsZone).Format(dayLayout)); err != nil {
+		if err := q.InvalidatePageViewDay(ctx, now.In(StatsZone).Format(time.DateOnly)); err != nil {
 			return err
 		}
-		if err := q.SetPageViewIdentity(ctx, store.SetPageViewIdentityParams{KeyID: id, StartedAt: now.UTC().Format(time.RFC3339)}); err != nil {
+		if err := q.SetPageViewIdentity(ctx, store.SetPageViewIdentityParams{KeyID: id, StartedAt: formatTime(now)}); err != nil {
 			return err
 		}
 	}
@@ -72,7 +72,7 @@ func (s *Statistics) ConfigurePageViewCounting(ctx context.Context, key []byte) 
 // Ohne gueltige IP bleibt die absolute Zahl erhalten, die Bereinigung wird als unvollstaendig markiert.
 // Pro IP genuegt der letzte Tag: nur dessen erster Abruf erhoeht den bereinigten Tageszaehler.
 func (s *Statistics) CountPageView(ctx context.Context, ip string) error {
-	day := s.now().In(StatsZone).Format(dayLayout)
+	day := s.now().In(StatsZone).Format(time.DateOnly)
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -135,16 +135,17 @@ func (s *Statistics) PageViews(ctx context.Context, p Period) (PageViewStats, er
 	// Erst die Datenbank-Momentaufnahme herstellen, dann genau einmal die Uhr lesen.
 	// Eine Anfrage, die an Mitternacht auf SQLite wartet, darf Quellen des neuen Tages nicht
 	// mit absoluten Tageswerten eines zuvor berechneten Zeitraums kombinieren.
-	y, m, d := s.now().In(StatsZone).Date()
+	now := s.now()
+	y, m, d := now.In(StatsZone).Date()
 	end := time.Date(y, m, d, 0, 0, 0, 0, StatsZone)
-	start := end
-	bounded := p.days() > 0
+	start, bounded := periodStart(p, now)
 	since := ""
 	if bounded {
-		start = end.AddDate(0, 0, 1-p.days())
-		since = start.Format(dayLayout)
+		since = start.Format(time.DateOnly)
+	} else {
+		start = end // „Gesamt“: der erste erfasste Tag folgt unten aus den Zeilen
 	}
-	rows, err := q.ListPageViews(ctx, store.ListPageViewsParams{Since: since, Until: end.Format(dayLayout)})
+	rows, err := q.ListPageViews(ctx, store.ListPageViewsParams{Since: since, Until: end.Format(time.DateOnly)})
 	if err != nil {
 		return out, err
 	}
@@ -156,7 +157,7 @@ func (s *Statistics) PageViews(ctx context.Context, p Period) (PageViewStats, er
 			}
 			return out, nil
 		}
-		start, err = time.ParseInLocation(dayLayout, rows[len(rows)-1].Day, StatsZone)
+		start, err = time.ParseInLocation(time.DateOnly, rows[len(rows)-1].Day, StatsZone)
 		if err != nil {
 			return out, err
 		}
@@ -166,9 +167,9 @@ func (s *Statistics) PageViews(ctx context.Context, p Period) (PageViewStats, er
 		views[r.Day] = r
 	}
 	complete := configured
-	epochDay := out.IdentitySince.In(StatsZone).Format(dayLayout)
+	epochDay := out.IdentitySince.In(StatsZone).Format(time.DateOnly)
 	for date := end; !date.Before(start); date = date.AddDate(0, 0, -1) {
-		day := date.Format(dayLayout)
+		day := date.Format(time.DateOnly)
 		r := views[day]
 		item := DayViews{Day: day, Views: r.Views}
 		if r.Views == r.IdentifiedViews {

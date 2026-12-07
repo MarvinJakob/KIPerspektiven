@@ -5,7 +5,6 @@ import type { components } from './schema';
 export type Period = components['schemas']['StatisticsPeriod'];
 export type PageViewStats = components['schemas']['PageViewStats'];
 export type ReadinessResultPage = components['schemas']['ReadinessResultPage'];
-export type ReadinessResult = components['schemas']['ReadinessResult'];
 
 // Seitenaufrufe wechseln ohne Platzhalterdaten, damit alte Werte nicht als neuer Zeitraum erscheinen (#139).
 

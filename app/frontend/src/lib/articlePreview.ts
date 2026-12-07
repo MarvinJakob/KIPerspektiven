@@ -1,8 +1,8 @@
+import type { ArticlePreviewInput } from '../api/client';
 import type { components } from '../api/schema';
 import type { Lang } from './lang';
 
 type Text = components['schemas']['ArticleText'];
-export type ArticlePreviewInput = components['schemas']['ArticlePreviewInput'];
 
 /**
  * Vorschau für Themenartikel (Ticket #141). Der Editor der Redaktion legt seinen Bearbeitungsstand unter diesem

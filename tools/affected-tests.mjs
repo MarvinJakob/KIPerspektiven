@@ -17,7 +17,9 @@ const E2E = 'app/e2e';
 const SPEC = /^app\/e2e\/tests\/[^/]+\.spec\.ts$/;
 const TEST_FILE = /\.test\.[cm]?[jt]sx?$/;
 const CODE = /\.(?:[cm]?[jt]sx?|css)$/;
-const CADDY_CONFIG = ['app/deploy/Caddyfile', 'app/compose.yaml'];
+/** Go-Testdateien, Testdaten und das Testhilfspaket storetest relativ zu app/backend; sie ändern das ausgelieferte Binary nicht. */
+const GO_TEST_ONLY = /(?:_test\.go$|(?:^|\/)(?:testdata|storetest)\/)/;
+const CADDY_CONFIG =['app/deploy/Caddyfile', 'app/compose.yaml'];
 const EXTENSIONS = ['', '.ts', '.tsx', '.js', '.jsx', '.mjs', '/index.ts', '/index.tsx', '/index.js'];
 
 /** Änderungen an Pipeline oder Testauswahl prüfen die vollständige Suite. */
@@ -68,6 +70,7 @@ function imports(path, text, fileSet, files) {
   return found;
 }
 
+/** Alle von den Startknoten erreichbaren Knoten. `stop(node)` beendet den Abstieg; der Knoten zählt dann nicht mit. */
 function closure(graph, starts, stop = () => false) {
   const seen = new Set();
   const queue = [...starts];
@@ -162,19 +165,21 @@ export function selectTests({ changed, files, read, all = false }) {
       continue;
     }
 
-    // Regel 2: Datei im Importgraphen eines Frontends.
+    // Frontend-Konfiguration (alles außerhalb von src): alle Unit-Tests und alle Specs dieses Frontends.
+    const frontendConfig = (dir) => {
+      rules.push('Frontend-Konfiguration');
+      addUnits(dir, 'all');
+      if (unitSel.has(dir)) tests.push(`${dir}: alle Unit-Tests`);
+      const touching = specsTouching(dir);
+      addE2e(touching);
+      tests.push(...touching.map(specName));
+    };
+
+    // Datei im Importgraphen eines Frontends.
     if (graph.has(file)) {
       const dir = frontendOf(file);
-      const isConfig = dir && !file.startsWith(dir + '/src/');
-      if (isConfig) {
-        // Regel 3: Konfiguration eines Frontends.
-        rules.push('Frontend-Konfiguration');
-        addUnits(dir, 'all');
-        if (unitSel.has(dir)) tests.push(`${dir}: alle Unit-Tests`);
-        const touching = specsTouching(dir);
-        addE2e(touching);
-        tests.push(...touching.map(specName));
-      } else if (TEST_FILE.test(file)) {
+      if (dir && !file.startsWith(dir + '/src/')) frontendConfig(dir);
+      else if (TEST_FILE.test(file)) {
         rules.push('Unit-Test');
         addUnits(dir, [file]);
         tests.push(file);
@@ -198,15 +203,8 @@ export function selectTests({ changed, files, read, all = false }) {
     }
 
     // Pfadregeln.
-    if (frontendOf(file) && !graph.has(file)) {
-      const dir = frontendOf(file);
-      rules.push('Frontend-Konfiguration');
-      addUnits(dir, 'all');
-      if (unitSel.has(dir)) tests.push(`${dir}: alle Unit-Tests`);
-      const touching = specsTouching(dir);
-      addE2e(touching);
-      tests.push(...touching.map(specName));
-    } else if (file.startsWith('app/backend/')) {
+    if (frontendOf(file) && !graph.has(file)) frontendConfig(frontendOf(file));
+    else if (file.startsWith('app/backend/')) {
       rules.push('Backend');
       const inner = file.slice('app/backend/'.length);
       if (inner === 'go.mod' || inner === 'go.sum') {
@@ -214,13 +212,20 @@ export function selectTests({ changed, files, read, all = false }) {
         tests.push('Backend: alle Pakete');
       } else {
         let dir = posix.dirname(inner);
-        const hasGo = (d) => files.some((f) => f.startsWith('app/backend/' + (d === '.' ? '' : d + '/')) && f.endsWith('.go') && !f.slice(('app/backend/' + (d === '.' ? '' : d + '/')).length).includes('/'));
+        const hasGo = (d) => {
+          const prefix = 'app/backend/' + (d === '.' ? '' : d + '/');
+          return files.some((f) => f.startsWith(prefix) && f.endsWith('.go') && !f.slice(prefix.length).includes('/'));
+        };
         while (dir !== '.' && !hasGo(dir)) dir = posix.dirname(dir);
         addBackend([dir]);
         tests.push(`Backend: ${dir} und importierende Pakete`);
       }
-      addE2e('all');
-      tests.push('alle Specs (Backend)');
+      // Go-Tests und ihre Testdaten gelangen nicht in das Binary (app/.dockerignore): Die Specs prüfen dasselbe Image.
+      if (GO_TEST_ONLY.test(inner)) rules.push('nur Go-Tests');
+      else {
+        addE2e('all');
+        tests.push('alle Specs (Backend)');
+      }
     } else if (/^app\/(?:api\/|Dockerfile$|\.dockerignore$)/.test(file)) {
       rules.push('Vertrag oder Image');
       addBackend('all');

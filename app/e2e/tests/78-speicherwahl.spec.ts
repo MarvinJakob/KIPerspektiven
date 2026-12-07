@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test';
 import { expect, test } from '../support/fixtures';
 
 // Anforderung #78: Speicherwahl im Cookie-Dialog verständlich beschriften.
-// Sollwerte aus der Spezifikation im Ticket #78; Unit-Tests: app/frontend/src/components/consentTexts.test.ts.
+// Sollwerte aus der Spezifikation im Ticket #78.
 const SOLL = {
   de: {
     open: 'Cookie-Einstellungen',
@@ -34,7 +34,7 @@ async function openDialog(page: Page, lang: 'de' | 'en') {
   return dialog;
 }
 
-// Beide Abläufe mit Browsersprache Deutsch; die englischen Texte prüft consentTexts.test.ts.
+// Beide Abläufe mit Browsersprache Deutsch.
 const lang = 'de';
 
 test(`REQ-78-AC3: „merken“ bestätigt die Speicherung und / übernimmt Sprache und Darstellung`, async ({ page }) => {

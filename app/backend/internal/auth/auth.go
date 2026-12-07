@@ -1,5 +1,5 @@
 // Package auth enthält Passwort-Hashing, Sitzungs-Tokens und die Begrenzung von Anmeldeversuchen und
-// gleichzeitigen Passwortprüfungen (ARCHITECTURE.md, Abschnitt 4, Sicherheit; Ticket #138).
+// gleichzeitigen Passwortprüfungen (ARCHITECTURE.md, Abschnitt 4; Ticket #138).
 package auth
 
 import (
@@ -86,10 +86,21 @@ func verify(encoded, password string) (bool, error) {
 
 // dummyHash wird geprüft, wenn es zu einer E-Mail-Adresse kein Konto gibt. So dauert die Antwort
 // gleich lang, und die Antwortzeit verrät nicht, ob ein Konto existiert.
-var dummyHash, _ = HashPassword("kein-konto-vorhanden")
+//
+// Der Hash entsteht erst beim ersten Bedarf und nicht beim Programmstart: Sonst rechnete jeder Start eine
+// Argon2id-Prüfung (argonMemory, 64 MiB), auch „server healthcheck“ alle 30 Sekunden, „server backup“ und
+// „server user create“. Der Server ruft beim Start WarmUp auf, damit die erste Anmeldung mit unbekannter
+// Adresse nicht länger dauert als jede weitere.
+var dummyHash = sync.OnceValue(func() string {
+	hash, _ := HashPassword("kein-konto-vorhanden")
+	return hash
+})
+
+// WarmUp berechnet den Platzhalter-Hash für SpendTime vorab. Der Server ruft es beim Start einmal auf.
+func WarmUp() { _ = dummyHash() }
 
 // SpendTime prüft ein Passwort gegen einen Platzhalter-Hash.
-func SpendTime(password string) { _ = VerifyPassword(dummyHash, password) }
+func SpendTime(password string) { _ = VerifyPassword(dummyHash(), password) }
 
 // NewToken erzeugt einen zufälligen Wert mit 256 Bit für Sitzungs-Cookies und CSRF-Tokens.
 func NewToken() (string, error) {
@@ -120,7 +131,7 @@ func EqualTokens(a, b string) bool {
 // Laufende Versuche zählen also mit, als wären sie bereits gezählt. Parallele Anfragen können die Grenze
 // deshalb nicht überholen, solange ihr Ergebnis noch aussteht, etwa während der Passwortprüfung.
 //
-// Die Zähler liegen nur im Arbeitsspeicher (ARCHITECTURE.md, Abschnitt 11).
+// Die Zähler liegen nur im Arbeitsspeicher; die Anwendung läuft als ein Prozess.
 type Limiter struct {
 	mu     sync.Mutex
 	max    int

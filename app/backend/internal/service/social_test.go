@@ -5,16 +5,13 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"io"
-	"log/slog"
-	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	"ki-web/backend/internal/linkedin"
-	"ki-web/backend/internal/store"
+	"ki-web/backend/internal/store/storetest"
 )
 
 // Unit-Tests zu Ticket #85 (Beiträge automatisch auf LinkedIn teilen) gegen eine echte SQLite-Datenbank und ein
@@ -69,14 +66,7 @@ type socialTest struct {
 
 func newSocialTest(t *testing.T) *socialTest {
 	t.Helper()
-	db, err := store.Open(filepath.Join(t.TempDir(), "test.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
-	if err := store.Migrate(context.Background(), db, false, slog.New(slog.NewTextHandler(io.Discard, nil))); err != nil {
-		t.Fatal(err)
-	}
+	db := storetest.Open(t)
 	st := &socialTest{t: t, ctx: context.Background(), db: db, li: &fakeLinkedIn{configured: true},
 		clock: time.Date(2026, 11, 18, 10, 0, 0, 0, time.UTC)}
 	now := func() time.Time { return st.clock }
@@ -443,14 +433,14 @@ func TestREQ85AC12AblehnungSichtbarUndWiederholbar(t *testing.T) {
 		t.Errorf("%d Versuche, ein fehlgeschlagener Versand darf nicht automatisch wiederholt werden", len(st.li.tokens))
 	}
 	st.li.err = nil
-	if _, err := st.so.Retry(st.ctx, p.ID); err != nil {
+	if err := st.so.Retry(st.ctx, p.ID); err != nil {
 		t.Fatal(err)
 	}
 	st.send()
 	if s := st.share(p.ID); s.State != ShareSucceeded || st.li.count() != 1 {
 		t.Errorf("nach Wiederholung %+v mit %d Posts, erwartet geteilt und genau 1 Post", s, st.li.count())
 	}
-	if _, err := st.so.Retry(st.ctx, p.ID); err == nil {
+	if err := st.so.Retry(st.ctx, p.ID); err == nil {
 		t.Error("ein geteilter Beitrag darf nicht erneut gesendet werden")
 	}
 }
@@ -497,7 +487,7 @@ func TestREQ85AC13UnklarerAusgangOhneWiederholung(t *testing.T) {
 		t.Errorf("Status %+v, erwartet unklaren Ausgang mit Prüfhinweis", s)
 	}
 	st.li.err = nil
-	if _, err := st.so.Retry(st.ctx, p.ID); err == nil {
+	if err := st.so.Retry(st.ctx, p.ID); err == nil {
 		t.Error("bei unklarem Ausgang darf keine Wiederholung möglich sein")
 	}
 	st.send()

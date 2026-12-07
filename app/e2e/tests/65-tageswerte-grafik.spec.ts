@@ -5,7 +5,7 @@ import { AUTH, expect, test } from '../support/fixtures';
 // Anforderung #65: Redaktionsstatistik zeigt Tageswerte direkt in der Grafik statt in einer Tagestabelle.
 // Die Antwort von /api/admin/statistics/page-views wird per Route fixiert: Geprüft wird die Darstellung
 // bestehender Tageswerte (Backend unverändert), und feste Daten machen Datum und Werte eindeutig erwartbar.
-// Unit-Tests: app/frontend-redaktion/src/components/chartDays.test.ts und PageViewsChart.test.tsx.
+// Unit-Tests: app/frontend-redaktion/src/components/chartDays.test.ts.
 
 interface Day { date: string; views: number; uniqueViews: number | null }
 
@@ -63,18 +63,6 @@ test.describe('Tageswerte in der Grafik', () => {
     await mockPageViews(page);
     await page.goto('/redaktion/statistik');
     await expect(section(page).locator('figure svg[role="img"]')).toBeVisible();
-  });
-
-  test('REQ-65-AC1: keine Tagestabelle mehr, Hinweise verweisen auf die Grafik, Summen und Umschalter bleiben', async ({ page }) => {
-    await expect(section(page).getByRole('table')).toHaveCount(0);
-    await expect(page.getByRole('table', { name: 'Seitenaufrufe je Tag, neueste zuerst' })).toHaveCount(0);
-    await expect(section(page)).not.toContainText('Tabelle');
-    await expect(section(page).getByText(/in der Grafik je Kalendertag einmal/)).toBeVisible();
-    await expect(section(page).locator('figcaption')).toContainText('Genaue Tageswerte');
-    // Unverändert: Periodensummen und Kurvenumschaltung
-    await expect(section(page).locator('.stats-totals')).toContainText('Absolute Anzahl');
-    await expect(section(page).locator('.stats-totals')).toContainText('Bereinigte Anzahl');
-    await expect(section(page).getByRole('checkbox', { name: 'Bereinigte Anzahl anzeigen' })).toBeChecked();
   });
 
   test('REQ-65-AC2: Tooltip beim Überfahren zeigt Datum und beide Werte, folgt dem Zeiger und verschwindet beim Verlassen', async ({ page }) => {

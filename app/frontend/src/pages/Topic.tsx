@@ -1,6 +1,6 @@
 import { useParams } from 'react-router';
 import { isNotFound, useTopic, useTopicArticle } from '../api/client';
-import { ArticleView } from '../components/ArticleView';
+import { ArticleFallbackNotice, ArticleView } from '../components/ArticleView';
 import { Art } from '../components/Art';
 import { TopicContent } from '../components/TopicContent';
 import { AUDIT_TOPIC } from '../lib/audit';
@@ -38,18 +38,7 @@ export function TopicPage() {
   if (article.isPending) return <Loading />;
   if (article.isError && !isNotFound(article.error)) return <LoadError onRetry={() => void article.refetch()} />;
   if (article.data) {
-    const language = article.data.lang;
-    return (
-      <ArticleView
-        article={article.data}
-        titleRef={h1}
-        notice={language !== lang && (
-          <div className="article" lang={lang}>
-            <TranslationNotice text={t('fallbackPost', { language: t(`langName.${language}`) })} />
-          </div>
-        )}
-      />
-    );
+    return <ArticleView article={article.data} titleRef={h1} notice={<ArticleFallbackNotice language={article.data.lang} />} />;
   }
   const fallback = tp.lang !== lang;
   const contentLang = fallback ? tp.lang : undefined;

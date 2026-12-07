@@ -1,17 +1,23 @@
 import { useEffect, useRef, useState } from 'react';
 import { aiUses } from '../i18n/aiUses';
 import { prefersReducedMotion } from '../lib/jump';
-import { useLang, type Lang } from '../lib/lang';
+import { LOCALE, useLang, type Lang } from '../lib/lang';
 import { Footnote } from './Footnote';
 
 const DURATION = 900;
 
-const percent = (v: number, lang: Lang, decimals: number) =>
-  new Intl.NumberFormat(lang === 'de' ? 'de-DE' : 'en-GB', {
-    style: 'percent',
-    minimumFractionDigits: decimals,
-    maximumFractionDigits: decimals,
-  }).format(v / 100);
+const percentFormats = new Map<string, Intl.NumberFormat>();
+
+/** Prozentwert im Zahlenformat der Sprache. Das Format entsteht je Sprache und Stellenzahl nur einmal, weil der Zähler es in jedem Bild der Animation braucht. */
+function percent(v: number, lang: Lang, decimals: number) {
+  const key = `${lang}:${decimals}`;
+  let f = percentFormats.get(key);
+  if (!f) {
+    f = new Intl.NumberFormat(LOCALE[lang], { style: 'percent', minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+    percentFormats.set(key, f);
+  }
+  return f.format(v / 100);
+}
 
 /** Kennzahlen zur KI-Nutzung in Deutschland mit Quellenverweis (Seite KI-Einsatzfelder). */
 export function FactsBar() {

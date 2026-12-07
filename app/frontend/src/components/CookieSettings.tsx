@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import { hasEditorialSession } from '../api/client';
 import { hasOptionalPurposes, setConsent, useConsent, type ConsentMode } from '../lib/consent';
 import { href, useLang } from '../lib/lang';
+import { EDITORIAL_SIGN_IN } from '../lib/paths';
 import { consentStatus, storageOptions } from './consentTexts';
 
 const FOCUSABLE = 'button, a[href], input, [tabindex]:not([tabindex="-1"])';
@@ -106,7 +107,7 @@ export function CookieSettings() {
               )}
               {consent?.mode === 'none' && session && (
                 <p className="consent-status">
-                  {t('cookies.sessionHint')} <a href="/redaktion/anmelden">{t('cookies.sessionLink')}</a>
+                  {t('cookies.sessionHint')} <a href={EDITORIAL_SIGN_IN}>{t('cookies.sessionLink')}</a>
                 </p>
               )}
             </div>

@@ -76,8 +76,11 @@ func Resolve(r *http.Request, proxies []netip.Prefix) string {
 func WithAddress(ctx context.Context, ip string) context.Context {
 	return context.WithValue(ctx, contextKey{}, ip)
 }
+
+// FromContext liefert die von Middleware abgelegte Client-IP; leer, wenn sie unbekannt ist.
 func FromContext(ctx context.Context) string { ip, _ := ctx.Value(contextKey{}).(string); return ip }
 
+// Middleware bestimmt je Anfrage die Client-IP (Resolve) und legt sie im Request-Kontext ab.
 func Middleware(next http.Handler, proxies []netip.Prefix) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		next.ServeHTTP(w, r.WithContext(WithAddress(r.Context(), Resolve(r, proxies))))

@@ -2,7 +2,7 @@ import type { CSSProperties } from 'react';
 import type { IconName } from '../components/Icon';
 
 // Themenfarben dienen nur Grafiken, Icons und Farbpunkten; Bedeutung tragen immer Text und Symbol.
-// Die generierten Verläufe sind Platzhalter, bis die Bildsprache geklärt ist (Design.md, Abschnitt 12).
+// Die generierten Verläufe sind Platzhalter, bis die Bildsprache geklärt ist.
 interface Palette {
   c1: string;
   c2: string;
@@ -31,6 +31,7 @@ export const topicStyle = (slug: string | undefined) => (slug && TOPICS[slug]) |
 
 export const topicColor = (slug: string | undefined) => PALETTES[topicStyle(slug).palette].dot;
 
+/** Verlauf der Themengrafik. `seed` verschiebt die Lichter deterministisch, damit Flächen desselben Themas verschieden aussehen. */
 export function artBackground(slug: string | undefined, seed = 0): CSSProperties {
   const p = PALETTES[topicStyle(slug).palette];
   const s = seed * 23;

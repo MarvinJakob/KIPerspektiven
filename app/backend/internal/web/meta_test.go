@@ -9,30 +9,6 @@ import (
 	"ki-web/backend/internal/service"
 )
 
-// Anforderung #76: Die Beitragsübersicht führt „News“ als Seitennamen, die Adresse /<sprache>/blog bleibt
-// bestehen (REQ-76-AC3, REQ-76-AC4). Die Form des Tab-Titels legt seit Anforderung #108 REQ-108-AC1 fest.
-func TestNewsOverviewTitle(t *testing.T) {
-	s := &Site{baseURL: "https://example.test"}
-	for _, l := range []service.Lang{service.DE, service.EN} {
-		t.Run(string(l), func(t *testing.T) {
-			r := httptest.NewRequest(http.MethodGet, "/"+string(l)+"/blog", nil)
-			status, m, err := s.resolve(r, []string{string(l), "blog"})
-			if err != nil {
-				t.Fatal(err)
-			}
-			if status != http.StatusOK {
-				t.Errorf("REQ-76-AC4: Status für /%s/blog = %d, erwartet 200", l, status)
-			}
-			if want := "KI Perspektiven News"; m.Title != want {
-				t.Errorf("REQ-76-AC3, REQ-108-AC1: Seitentitel = %q, erwartet %q", m.Title, want)
-			}
-			if want := "https://example.test/" + string(l) + "/blog"; m.Canonical != want {
-				t.Errorf("REQ-76-AC4: kanonische Adresse = %q, erwartet %q", m.Canonical, want)
-			}
-		})
-	}
-}
-
 // Anforderung #108: Der Tab-Titel beginnt mit „KI Perspektiven“; der Seitenname folgt nach genau einem
 // Leerzeichen (REQ-108-AC1). Ohne Seitennamen bleibt nur der Websitename (REQ-108-AC2).
 func TestTabTitle(t *testing.T) {

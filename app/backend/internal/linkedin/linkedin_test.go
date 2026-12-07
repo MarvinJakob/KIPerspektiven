@@ -198,7 +198,7 @@ func TestREQ85AC13UnklarerAusgang(t *testing.T) {
 		"5xx": func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusBadGateway) },
 		"Timeout": func(w http.ResponseWriter, r *http.Request) {
 			select {
-			case <-time.After(2 * time.Second):
+			case <-time.After(700 * time.Millisecond): // länger als das Zeitlimit des Testclients (500 ms)
 			case <-r.Context().Done():
 			}
 		},

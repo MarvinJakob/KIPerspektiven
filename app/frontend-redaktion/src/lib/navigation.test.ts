@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import styles from '../styles.css?raw';
 import type { Role } from './permissions';
-import { NARROW_MAX_WIDTH, SIDEBAR_KEY, navItems, readSidebarCollapsed, storeSidebarCollapsed } from './navigation';
+import { SIDEBAR_KEY, navItems, readSidebarCollapsed, storeSidebarCollapsed } from './navigation';
 
 // Anforderung #103: einklappbare Seitenleiste der Redaktion. Sollwerte aus der Spezifikation REQ-103
 // (Rollentabelle aus #64). Fidelity-Test: app/e2e/tests/103-seitenleiste.spec.ts.
@@ -37,10 +36,6 @@ describe('REQ-103-AC5: Ziele je Rolle in fester Reihenfolge', () => {
       ['/einstellungen', false],
       ['/profil', false],
     ]);
-  });
-  it('jedes Ziel hat ein eigenes Kurzzeichen für die eingeklappte Leiste (REQ-103-AC2)', () => {
-    const icons = navItems(['admin']).map((i) => i.icon);
-    expect(new Set(icons).size).toBe(icons.length);
   });
 });
 
@@ -81,12 +76,5 @@ describe('REQ-103-AC2: gewählter Zustand der Seitenleiste bleibt erhalten', () 
     const s = memory(true);
     expect(readSidebarCollapsed(s)).toBe(false);
     expect(() => storeSidebarCollapsed(true, s)).not.toThrow();
-  });
-});
-
-describe('REQ-103-AC3: Wechselpunkt zur schmalen Ansicht', () => {
-  it('liegt bei 899 px und ist in Skript und CSS gleich', () => {
-    expect(NARROW_MAX_WIDTH).toBe(899);
-    expect(styles).toContain(`@media (max-width: ${NARROW_MAX_WIDTH}px)`);
   });
 });

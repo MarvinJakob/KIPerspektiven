@@ -4,15 +4,13 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"io"
-	"log/slog"
-	"path/filepath"
 	"testing"
 	"time"
 
 	"ki-web/backend/internal/api"
 	"ki-web/backend/internal/service"
 	"ki-web/backend/internal/store"
+	"ki-web/backend/internal/store/storetest"
 )
 
 // Fidelity-Tests zu REQ-75-AC1, AC2, AC4 und AC7 (Ticket #75) über die API-Schicht GET /api/posts gegen eine
@@ -26,14 +24,7 @@ type feedDB struct {
 
 func newFeedDB(t *testing.T) *feedDB {
 	t.Helper()
-	db, err := store.Open(filepath.Join(t.TempDir(), "feed.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
-	if err := store.Migrate(context.Background(), db, false, slog.New(slog.NewTextHandler(io.Discard, nil))); err != nil {
-		t.Fatal(err)
-	}
+	db := storetest.Open(t)
 	return &feedDB{t: t, db: db, srv: &apiServer{svc: service.NewPublic(store.New(db))}}
 }
 

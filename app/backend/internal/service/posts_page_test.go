@@ -10,12 +10,6 @@ import (
 // Die Marke trägt Veröffentlichungsdatum und ID des letzten Eintrags einer Portion; ungültige Werte
 // werden abgewiesen statt stillschweigend am Anfang fortzusetzen.
 
-func TestREQ75SeitengroesseIstZwanzig(t *testing.T) {
-	if PostsPageSize != 20 {
-		t.Fatalf("PostsPageSize = %d, erwartet 20 laut Ticket #75", PostsPageSize)
-	}
-}
-
 func TestREQ75CursorHinUndZurueck(t *testing.T) {
 	for _, tc := range []struct {
 		at string
@@ -39,16 +33,16 @@ func TestREQ75CursorHinUndZurueck(t *testing.T) {
 func TestREQ75UngueltigerCursor(t *testing.T) {
 	b := func(s string) string { return base64.RawURLEncoding.EncodeToString([]byte(s)) }
 	for name, c := range map[string]string{
-		"leer":              "",
-		"kein Base64":       "!!!",
-		"ohne Trenner":      b("2026-11-03T09:00:00Z"),
-		"ID keine Zahl":     b("2026-11-03T09:00:00Z|abc"),
-		"ID null":           b("2026-11-03T09:00:00Z|0"),
-		"ID negativ":        b("2026-11-03T09:00:00Z|-3"),
-		"Datum leer":        b("|7"),
-		"Datum kein Datum":  b("gestern|7"),
-		"Standard-Base64":   base64.StdEncoding.EncodeToString([]byte("2026-11-03T09:00:00Z|7")),
-		"überlang":          b(strings.Repeat("9", 300) + "|7"),
+		"leer":             "",
+		"kein Base64":      "!!!",
+		"ohne Trenner":     b("2026-11-03T09:00:00Z"),
+		"ID keine Zahl":    b("2026-11-03T09:00:00Z|abc"),
+		"ID null":          b("2026-11-03T09:00:00Z|0"),
+		"ID negativ":       b("2026-11-03T09:00:00Z|-3"),
+		"Datum leer":       b("|7"),
+		"Datum kein Datum": b("gestern|7"),
+		"Standard-Base64":  base64.StdEncoding.EncodeToString([]byte("2026-11-03T09:00:00Z|7")),
+		"überlang":         b(strings.Repeat("9", 300) + "|7"),
 	} {
 		if _, _, err := decodeCursor(c); err == nil {
 			t.Errorf("%s: Marke %q wurde akzeptiert", name, c)

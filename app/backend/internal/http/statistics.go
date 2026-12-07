@@ -10,8 +10,8 @@ import (
 )
 
 // Handler der Statistik (Ticket #130). Die öffentlichen Schreibzugriffe prüft guard auf die Herkunft,
-// limitBody begrenzt ihren Anfragetext (maxPublicWriteBytes). /api/admin/statistics/* verlangt wie alle
-// Redaktionspfade eine Sitzung mit Redaktionsrolle.
+// limitBody begrenzt ihren Anfragetext (maxPublicWriteBytes). /api/admin/statistics/* verlangt eine Sitzung mit
+// Rolle marketing oder admin (Ticket #64, siehe allowed).
 
 const msgBadPeriod = "Unbekannter Zeitraum. Erlaubt sind 7d, 30d und all."
 

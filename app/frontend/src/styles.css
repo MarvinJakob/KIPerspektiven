@@ -357,7 +357,7 @@ svg { display: block; }
 .landing .sources ol { margin: 0; padding-left: 22px; columns: 2; column-gap: 48px; font-size: .8125rem; color: var(--text-2); }
 .landing .sources li { break-inside: avoid; margin-bottom: 8px; padding-left: 4px; border-radius: 6px; }
 .landing .sources li:focus { background: var(--fill); color: var(--text); }
-.landing .sources a, .topic-sources a { color: var(--accent); }
+.landing .sources a { color: var(--accent); }
 
 /* ==========================================================================
    Startseite nach dem Home-Mock .mock/home/ (Ticket #34): rein typografisch, ohne Bilder. Alles unter .home.
@@ -474,7 +474,6 @@ svg { display: block; }
 /* Kopf eines News-Beitrags (#138). Eigene Klasse, weil .article-head der Kopf der Themenartikel ist (#61). */
 .post-head { display: grid; gap: 16px; padding-top: 16px; }
 .article-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; color: var(--text-2); font-size: .9375rem; }
-.sample { padding: 2px 8px; border: 1px solid var(--border); border-radius: var(--pill); font-size: .75rem; font-weight: 650; }
 /* Titelbild eines News-Beitrags in der Breite des Inhaltsrahmens; ohne Titelbild gibt es das Element nicht (#138). */
 .post-cover { margin-top: 40px; }
 .post-cover > .art { aspect-ratio: 21 / 9; border-radius: var(--radius-visual); box-shadow: var(--shadow-raised); }
@@ -534,12 +533,6 @@ svg { display: block; }
    Überschreibt das vererbte overflow-wrap: anywhere von .topic-content und .audit-copy. Rechtsbündige Zahlen bleiben einzeilig. */
 .topic-table th, .topic-table td { overflow-wrap: normal; hyphens: auto; }
 .topic-table [style*="text-align: right"], .topic-table code { white-space: nowrap; }
-
-.topic-sources { margin-top: 32px; padding-top: 24px; border-top: 1px solid var(--border); }
-.topic-sources h3 { font-size: 1.0625rem; }
-.topic-sources ol { margin: 12px 0 0; padding-left: 22px; columns: 2; column-gap: 48px; font-size: .875rem; color: var(--text-2); }
-.topic-sources li { break-inside: avoid; margin-bottom: 8px; padding-left: 4px; border-radius: 6px; }
-.topic-sources li:focus { background: var(--fill); color: var(--text); }
 
 /* ==========================================================================
    KI-Audit: Übersicht (Anforderung 8), Dimensionsseite (9) und Selbsteinschätzung (10)
@@ -967,7 +960,7 @@ svg { display: block; }
   .landing .fact + .fact { border-left: 0; border-top: 1px solid var(--border); }
   .landing .fact, .landing .facts-caption { padding-inline: 20px; }
   .landing .taskpanel { padding: 22px; }
-  .landing .sources ol, .topic-sources ol { columns: 1; }
+  .landing .sources ol { columns: 1; }
 
   .section-head { flex-wrap: wrap; align-items: flex-start; }
   .post-row { grid-template-columns: 84px minmax(0, 1fr); gap: 14px; align-items: start; }

@@ -1,6 +1,6 @@
 import type { EditorPost } from '../api/posts';
 
-/** Status als Badge, immer sichtbar (Design.md, Redaktionssystem; Ticket #23: „In Arbeit“ oder „Veröffentlicht“). */
+/** Status als Badge, immer sichtbar (Ticket #23: „In Arbeit“ oder „Veröffentlicht“). */
 export function StatusBadge({ status }: { status: EditorPost['status'] }) {
   return status === 'published' ? (
     <span className="badge badge-published">Veröffentlicht</span>
@@ -52,12 +52,6 @@ export function resolveLocalInput(value: string): LocalTime {
     return { kind: 'ambiguous', options: [all[0].toISOString(), all[1].toISOString()] };
   }
   return { kind: 'ok', iso: d.toISOString() };
-}
-
-/** Wert eines datetime-local-Felds als ISO-Zeitpunkt in UTC; null bei leeren, ungültigen oder mehrdeutigen Werten. */
-export function fromLocalInput(value: string): string | null {
-  const r = resolveLocalInput(value);
-  return r.kind === 'ok' ? r.iso : null;
 }
 
 const zoneFormat = new Intl.DateTimeFormat('de-DE', {

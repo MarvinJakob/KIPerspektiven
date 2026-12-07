@@ -27,9 +27,9 @@ const robotsClosed = "User-agent: *\nDisallow: /\n"
 // Redaktionsfrontend, die Anmelde-API, die Redaktions-API mit eigener Prüfung und der Healthcheck.
 func gateOpen(p string) bool {
 	switch {
-	case p == web.Base || strings.HasPrefix(p, web.Base+"/"):
+	case under(p, web.Base):
 		return true
-	case strings.HasPrefix(p, "/api/auth/"), p == "/api/admin", strings.HasPrefix(p, "/api/admin/"):
+	case strings.HasPrefix(p, "/api/auth/"), under(p, "/api/admin"):
 		return true
 	case p == "/api/health":
 		return true
@@ -59,7 +59,7 @@ func (g *gate) wrap(next http.Handler) http.Handler {
 			g.log.Error("sitzung prüfen", "fehler", err)
 			http.Error(w, "Interner Fehler", http.StatusInternalServerError)
 		case strings.HasPrefix(p, "/api/"):
-			writeJSONError(w, http.StatusUnauthorized, "Anmeldung erforderlich.")
+			writeJSONError(w, http.StatusUnauthorized, msgUnauthenticated)
 		case r.Method == http.MethodGet || r.Method == http.MethodHead:
 			w.Header().Set("Cache-Control", "no-store")
 			http.Redirect(w, r, LoginURL(r.URL.RequestURI()), http.StatusSeeOther)

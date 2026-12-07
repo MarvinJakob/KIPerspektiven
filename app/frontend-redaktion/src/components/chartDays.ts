@@ -1,4 +1,5 @@
 import type { PageViewStats } from '../api/statistics';
+import { formatCount } from '../lib/format';
 
 export type Day = PageViewStats['days'][number];
 
@@ -6,14 +7,12 @@ export type Day = PageViewStats['days'][number];
 export const CHART_LEFT = 62;
 export const CHART_RIGHT = 12;
 
-const numberFormat = new Intl.NumberFormat('de-DE');
 const dayFormat = new Intl.DateTimeFormat('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' });
 
 /** Kalendertag JJJJ-MM-TT, z. B. „Mi., 18.11.2026“. Der Tag steht schon fest, deshalb ohne Zeitzonenumrechnung. */
 export const formatDay = (date: string) => dayFormat.format(new Date(`${date}T00:00:00Z`));
 
-/** Ein vorhandener Wert, auch 0, als Zahl; ein fehlender Wert ist „Nicht verfügbar“, nicht 0 (REQ-65-AC4). */
-export const formatCount = (value: number | null) => (value === null ? 'Nicht verfügbar' : numberFormat.format(value));
+export { formatCount };
 
 /** Textfassung eines Tages für Screenreader (REQ-65-AC3). */
 export const describeDay = (day: Day) =>

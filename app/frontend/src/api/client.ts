@@ -2,19 +2,13 @@ import createClient from 'openapi-fetch';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import type { components, paths } from './schema';
 import type { Lang } from '../lib/lang';
+import { EDITORIAL_SIGN_IN } from '../lib/paths';
 
-export type Topic = components['schemas']['Topic'];
 export type TopicRef = components['schemas']['TopicRef'];
-export type TopicDetail = components['schemas']['TopicDetail'];
 export type PostSummary = components['schemas']['PostSummary'];
-export type Post = components['schemas']['Post'];
 export type Image = components['schemas']['Image'];
-export type AuditOverview = components['schemas']['AuditOverview'];
 export type AuditDimensionSummary = components['schemas']['AuditDimensionSummary'];
 export type AuditDimension = components['schemas']['AuditDimension'];
-export type AuditLevel = components['schemas']['AuditLevel'];
-export type AuditQuestion = components['schemas']['AuditQuestion'];
-export type AuditCategory = components['schemas']['AuditCategory'];
 export type AuditLevelInfo = components['schemas']['AuditLevelInfo'];
 
 /** Fehler mit HTTP-Status, z. B. 404 für unbekannte oder nicht öffentliche Inhalte. */
@@ -34,12 +28,13 @@ const client = createClient<paths>({
 
 /**
  * Führt zur Anmeldung, wenn die Sitzung bei aktivem Zugangsschutz (Ticket #49) abläuft, während die
- * Seite offen ist. Danach geht es zur aktuellen Seite zurück. Als Objekt, damit Tests es ersetzen können.
+ * Seite offen ist. Danach geht es zur aktuellen Seite zurück. Als Objekt gekapselt, damit sich die Weiterleitung
+ * in Tests ersetzen lässt (derzeit ungenutzt).
  */
 export const session = {
   expired() {
     const here = window.location.pathname + window.location.search;
-    window.location.assign('/redaktion/anmelden?weiter=' + encodeURIComponent(here));
+    window.location.assign(EDITORIAL_SIGN_IN + '?weiter=' + encodeURIComponent(here));
   },
 };
 
@@ -51,6 +46,14 @@ async function unwrap<T>(p: Promise<{ data?: T; error?: unknown; response: Respo
     throw new ApiError(response.status, msg);
   }
   return data;
+}
+
+/**
+ * Für Aufrufe bewusst ohne unwrap: wirft bei einer abgelehnten Antwort ApiError mit Status und Statustext, führt
+ * aber bei 401 nicht zur Anmeldung.
+ */
+function expectOk(response: Response) {
+  if (!response.ok) throw new ApiError(response.status, response.statusText);
 }
 
 /** Prüft, ob eine Redaktionssitzung besteht. Die Sitzung wird dabei nicht verändert. */
@@ -98,12 +101,6 @@ export const useTopic = (slug: string, lang: Lang) =>
     queryFn: () => unwrap(client.GET('/api/topics/{slug}', { params: { path: { slug }, query: { lang } } })),
   });
 
-export const usePosts = (lang: Lang, featured = false) =>
-  useQuery({
-    queryKey: ['posts', lang, featured],
-    queryFn: () =>
-      unwrap(client.GET('/api/posts', { params: { query: { lang, featured } } })).then((d) => d.items),
-  });
 
 /**
  * Blogübersicht portionsweise (Ticket #75): Jede Seite enthält höchstens 20 Beiträge; `nextCursor` setzt
@@ -139,13 +136,13 @@ export type ReadinessResultInput = components['schemas']['ReadinessResultInput']
  */
 export async function saveReadinessResult(body: ReadinessResultInput) {
   const { response } = await client.POST('/api/readiness-results', { body });
-  if (!response.ok) throw new ApiError(response.status, response.statusText);
+  expectOk(response);
 }
 
 /** Löscht das gespeicherte Ergebnis, wenn die Einwilligung zurückgenommen wird (Ticket #130). */
 export async function deleteReadinessResult(key: string) {
   const { response } = await client.DELETE('/api/readiness-results/{key}', { params: { path: { key } } });
-  if (!response.ok) throw new ApiError(response.status, response.statusText);
+  expectOk(response);
 }
 
 export type ConsultationRequestInput = components['schemas']['ConsultationRequestInput'];
@@ -156,7 +153,7 @@ export type ConsultationRequestInput = components['schemas']['ConsultationReques
  */
 export async function requestConsultation(body: ConsultationRequestInput) {
   const { response } = await client.POST('/api/consultation-requests', { body });
-  if (!response.ok) throw new ApiError(response.status, response.statusText);
+  expectOk(response);
 }
 
 export const useAuditDimension = (slug: string, lang: Lang) =>
@@ -174,7 +171,7 @@ export type ContactMessageInput = components['schemas']['ContactMessageInput'];
  */
 export async function sendContactMessage(body: ContactMessageInput) {
   const { response } = await client.POST('/api/contact-messages', { body });
-  if (!response.ok) throw new ApiError(response.status, response.statusText);
+  expectOk(response);
 }
 
 export type ArticlePreviewInput = components['schemas']['ArticlePreviewInput'];

@@ -19,7 +19,7 @@ type Authenticator interface {
 	Authenticate(ctx context.Context, token string) (service.Identity, error)
 }
 
-// Editorial liefert das Redaktionsfrontend unter /redaktion aus (ARCHITECTURE.md, Abschnitt 6, Schritt 5).
+// Editorial liefert das Redaktionsfrontend unter /redaktion aus (ARCHITECTURE.md, Abschnitt 3).
 // Die Anmeldeseite ist öffentlich. Alle anderen Seiten prüfen Sitzung und Rolle, bevor die App
 // ausgeliefert wird. Ohne Sitzung leitet das Backend auf die Anmeldung um.
 type Editorial struct {
@@ -122,7 +122,8 @@ func (a access) permits(roles service.Roles) bool {
 	return false
 }
 
-// postPath erkennt die Bearbeitungsseite eines Beitrags, z. B. beitraege/12.
+// postPath erkennt die Bearbeitungsseite eines Beitrags oder Themenartikels, z. B. beitraege/12 oder
+// themenartikel/7.
 var postPath = regexp.MustCompile(`^(beitraege|themenartikel)/[1-9][0-9]{0,17}$`)
 
 // route ordnet einen Pfad unterhalb von /redaktion einer Zugriffsstufe zu (ARCHITECTURE.md, Abschnitt 3).

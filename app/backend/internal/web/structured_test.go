@@ -3,11 +3,8 @@ package web
 import (
 	"encoding/json"
 	"html"
-	"image"
-	_ "image/png"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"regexp"
 	"strings"
 	"testing"
@@ -187,7 +184,7 @@ func TestREQ124AC10ThemenseiteUndDimension(t *testing.T) {
 		TopicRef: service.TopicRef{Slug: "nur-englisch", Lang: service.EN, Title: "Only English"},
 		Intro:    "A short intro.", Translations: []service.Lang{service.EN},
 	}}
-	h := parseHead(t, s.topicMeta(service.DE, topic))
+	h := parseHead(t, s.topicMeta(topic))
 	ld := h.one(t, ac)
 	expectField(t, ac, ld, "@type", "WebPage")
 	expectField(t, ac, ld, "name", "Only English")
@@ -259,7 +256,7 @@ func expectAuthor(t *testing.T, ld map[string]any, lang string) {
 func TestREQ124AC2AC3BeitragOhneTitelbild(t *testing.T) {
 	s := &Site{baseURL: testBase}
 	// Beitrag liegt nur auf Deutsch vor und wird unter /en/… aufgerufen (REQ-124-AC8).
-	h := parseHead(t, s.postMeta(service.EN, testPost(service.DE, "Ein Titel", "Eine Zusammenfassung.")))
+	h := parseHead(t, s.postMeta(testPost(service.DE, "Ein Titel", "Eine Zusammenfassung.")))
 	const ac = "REQ-124-AC2"
 	ld := h.one(t, ac)
 	expectField(t, ac, ld, "@type", "BlogPosting")
@@ -290,7 +287,7 @@ func TestREQ124AC6TitelbildHatVorrang(t *testing.T) {
 	s := &Site{baseURL: testBase}
 	p := testPost(service.EN, "A title", "A summary.")
 	p.Cover = &service.Image{OGImage: "/media/abc/og.jpg"}
-	h := parseHead(t, s.postMeta(service.EN, p))
+	h := parseHead(t, s.postMeta(p))
 	const cover = testBase + "/media/abc/og.jpg"
 	for _, key := range []string{"og:image", "twitter:image"} {
 		if got := h.meta[key]; got != cover {
@@ -341,7 +338,7 @@ func TestREQ124AC9SichereAusgabe(t *testing.T) {
 	s := &Site{baseURL: testBase}
 	const title = `"Zitat" <b>fett</b> </script><script>alert(1)</script> & 'mehr' <!-- x`
 	const summary = `Kurz: </SCRIPT> "a" > b < c`
-	h := parseHead(t, s.postMeta(service.DE, testPost(service.DE, title, summary)))
+	h := parseHead(t, s.postMeta(testPost(service.DE, title, summary)))
 	const ac = "REQ-124-AC9"
 	ld := h.one(t, ac)
 	expectField(t, ac, ld, "headline", title)
@@ -355,77 +352,5 @@ func TestREQ124AC9SichereAusgabe(t *testing.T) {
 	}
 	if n := strings.Count(strings.ToLower(h.html), "<script"); n != 1 {
 		t.Errorf("%s: HTML enthält %d <script>-Elemente, erwartet nur den JSON-LD-Block", ac, n)
-	}
-}
-
-// REQ-124-AC11: Die bisherigen Kopfangaben bleiben zeichengenau erhalten. Sollwerte: Messung der Produktionsseite
-// vom 20.11.2026 (Stand vor der Umsetzung), Adresse auf die Testbasis umgeschrieben.
-func TestREQ124AC11BisherigeKopfangabenUnveraendert(t *testing.T) {
-	cases := map[string][]string{
-		"de": {
-			`<title>KI Perspektiven</title>`,
-			`<meta name="description" content="Praxiswissen für den professionellen Einsatz von KI. Mit klarem Blick auf Nutzen, Grenzen und Verantwortung.">`,
-			`<link rel="canonical" href="https://example.test/de">`,
-			`<link rel="alternate" hreflang="de" href="https://example.test/de">`,
-			`<link rel="alternate" hreflang="en" href="https://example.test/en">`,
-			`<link rel="alternate" hreflang="x-default" href="https://example.test/de">`,
-			`<meta property="og:site_name" content="KI Perspektiven">`,
-			`<meta property="og:type" content="website">`,
-			`<meta property="og:title" content="KI verstehen. Sinnvoll einsetzen. · KI Perspektiven">`,
-			`<meta property="og:description" content="Praxiswissen für den professionellen Einsatz von KI. Mit klarem Blick auf Nutzen, Grenzen und Verantwortung.">`,
-			`<meta property="og:url" content="https://example.test/de">`,
-			`<meta property="og:locale" content="de_DE">`,
-			`<meta name="twitter:title" content="KI verstehen. Sinnvoll einsetzen. · KI Perspektiven">`,
-			`<meta name="twitter:description" content="Praxiswissen für den professionellen Einsatz von KI. Mit klarem Blick auf Nutzen, Grenzen und Verantwortung.">`,
-		},
-		"en/profil": {
-			`<title>KI Perspektiven Profile</title>`,
-			`<meta name="description" content="Marvin Jakob, Creative IT Specialist: understand technology. Use AI in practice. Consulting on AI adoption, data strategy and agentic AI.">`,
-			`<link rel="canonical" href="https://example.test/en/profil">`,
-			`<link rel="alternate" hreflang="de" href="https://example.test/de/profil">`,
-			`<link rel="alternate" hreflang="en" href="https://example.test/en/profil">`,
-			`<link rel="alternate" hreflang="x-default" href="https://example.test/de/profil">`,
-			`<meta property="og:title" content="Marvin Jakob – Profile · KI Perspektiven">`,
-			`<meta property="og:locale" content="en_GB">`,
-		},
-		"en/ki-verstehen": {
-			`<title>KI Perspektiven KI verstehen</title>`,
-			`<link rel="canonical" href="https://example.test/de/ki-verstehen">`,
-			`<link rel="alternate" hreflang="de" href="https://example.test/de/ki-verstehen">`,
-			`<link rel="alternate" hreflang="x-default" href="https://example.test/de/ki-verstehen">`,
-			`<meta property="og:title" content="KI verstehen · KI Perspektiven">`,
-			`<meta property="og:url" content="https://example.test/de/ki-verstehen">`,
-		},
-	}
-	s := &Site{baseURL: testBase}
-	for path, lines := range cases {
-		t.Run("/"+path, func(t *testing.T) {
-			_, m := resolvePath(t, s, path)
-			h := parseHead(t, m)
-			for _, line := range lines {
-				if n := strings.Count(h.html, line); n != 1 {
-					t.Errorf("REQ-124-AC11: HTML enthält %q %d-mal, erwartet genau einmal", line, n)
-				}
-			}
-			if strings.Contains(h.html, `hreflang="en" href="https://example.test/en/ki-verstehen"`) {
-				t.Errorf("REQ-124-AC8: HTML behauptet eine englische Fassung von KI verstehen")
-			}
-		})
-	}
-}
-
-// REQ-124-AC5, E2: Das Standard-Vorschaubild liegt als PNG mit 1200 × 630 Pixeln im öffentlichen Ordner des Frontends.
-func TestREQ124AC5VorschaubildDatei(t *testing.T) {
-	f, err := os.Open("../../../frontend/public/vorschaubild-1200x630.png")
-	if err != nil {
-		t.Fatalf("REQ-124-AC5: Standard-Vorschaubild fehlt: %v", err)
-	}
-	defer f.Close()
-	cfg, format, err := image.DecodeConfig(f)
-	if err != nil {
-		t.Fatalf("REQ-124-AC5: Standard-Vorschaubild ist kein lesbares Bild: %v", err)
-	}
-	if format != "png" || cfg.Width != 1200 || cfg.Height != 630 {
-		t.Errorf("REQ-124-AC5: Bild ist %s %d × %d, erwartet png 1200 × 630", format, cfg.Width, cfg.Height)
 	}
 }

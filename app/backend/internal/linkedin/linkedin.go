@@ -5,6 +5,7 @@
 package linkedin
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -180,7 +181,7 @@ func (c *Client) CreatePost(ctx context.Context, token string, p Post) (string, 
 	if err != nil {
 		return "", &RejectedError{Status: 0}
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.cfg.APIBaseURL+"/rest/posts", strings.NewReader(string(raw)))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.cfg.APIBaseURL+"/rest/posts", bytes.NewReader(raw))
 	if err != nil {
 		return "", &RejectedError{Status: 0}
 	}

@@ -2,19 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import { ApiError, can, useMe } from '../api/client';
 import { useContactMessages, useDeleteContactMessage, type ContactMessage } from '../api/contactMessages';
 import { Loading, Page } from '../components/Layout';
+import { formatAt, langName } from '../lib/format';
 
 interface Notice {
   kind: 'ok' | 'error';
   text: string;
 }
-
-const LANG_NAMES: Record<string, string> = { de: 'Deutsch', en: 'Englisch' };
-
-// Uhrzeiten in deutscher Zeit, wie in der Statistik und bei den Beratungsanfragen.
-const ZONE = 'Europe/Berlin';
-const dateFormat = new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: ZONE });
-const timeFormat = new Intl.DateTimeFormat('de-DE', { hour: '2-digit', minute: '2-digit', timeZone: ZONE });
-const formatAt = (iso: string) => `${dateFormat.format(new Date(iso))}, ${timeFormat.format(new Date(iso))} Uhr`;
 
 // Die Adresse stammt von Besuchern: kodieren, damit z. B. „?cc=…“ im Mailprogramm keine weiteren Kopfzeilen setzt (RFC 6068).
 const mailtoHref = (email: string) => `mailto:${encodeURIComponent(email).replace(/%40/g, '@')}`;
@@ -99,7 +92,7 @@ function MessageItem({ message: m, onNotice }: { message: ContactMessage; onNoti
           </div>
           <div>
             <dt>Sprache</dt>
-            <dd>{LANG_NAMES[m.lang] ?? m.lang}</dd>
+            <dd>{langName(m.lang)}</dd>
           </div>
         </dl>
         <p className="message-text">{m.message}</p>

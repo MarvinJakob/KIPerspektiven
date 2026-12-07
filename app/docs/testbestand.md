@@ -1,70 +1,63 @@
 # Testbestand
 
-Stand: Anforderung #111 (19.11.2026). Die Tests prüfen die Features der Seite. Nicht jeder frühere Fehler und nicht jeder Grenzfall hat einen eigenen Test (AGENTS.md, Abschnitt 2). Die Bestandsaufnahme je Einzeltest vor der Kürzung steht in der Versionsgeschichte dieser Datei (Anforderung #94).
+Stand: Anforderung #154 (07.12.2026). Die Tests prüfen die Features der Seite. Nicht jeder frühere Fehler und nicht jeder Grenzfall hat einen eigenen Test (AGENTS.md, Abschnitt 2). Frühere Kürzungen (#94, #111) stehen in der Versionsgeschichte dieser Datei.
 
 ## Regeln
 
 - **Bleibt:** je Feature der Hauptablauf über die maßgebliche Schnittstelle, der Zugriffsschutz für personenbezogene Daten und Redaktionsfunktionen sowie die wichtigste Fehlermeldung eines Formulars.
 - **Entfällt:** Pixel-, Breiten-, Typografie- und Kontrastprüfungen, Varianten je Viewport, Sprache oder Farbschema ohne eigenes Feature, Negativprüfungen entfernter Inhalte, Prüfungen einzelner früherer Fehler, simulierte Netz- und Speicherfehler, reine Tastatur- und Touch-Varianten desselben Ablaufs.
+- **Inhalte sind kein Feature:** Der Wortlaut einzelner Artikel, Seiten und Übersetzungen, Golden-Dateien, Momentaufnahmen der Produktionsseite und Pixel statischer Grafiken werden bei der Umsetzung einmalig geprüft und im Ticket nachgewiesen. Dauerhafte Tests prüfen Regeln, zum Beispiel Lesezeit, Sprachwahl oder Sichtbarkeit.
 - **Zeitgesteuerte Abläufe** (geplante Veröffentlichung, geplantes Teilen, Löschfristen) prüfen die Go-Tests mit kontrollierter Uhr. Fidelity-Tests warten nicht auf den Zeitplaner.
+- **Eine Regel, eine Ebene:** Was ein Unit- oder Go-Test je Variante prüft, wiederholt die Fidelity-Spec nur mit einem repräsentativen Fall.
 - Eine neue Spec nennt in ihrer Kopfzeile `// Abdeckung …` ihre Einstiegsmodule und wird hier ihrem Feature zugeordnet.
+- Go-Tests mit Datenbank öffnen sie über `internal/store/storetest`: Das Schema wird je Testprogramm einmal migriert und je Test kopiert.
 
-## Umfang vor und nach #111
+## Umfang vor und nach #154
 
-| Suite | Ausgang `86b4419` | Nach #111 | Entfernt |
+| Suite | Ausgang `b1b25e3` | Nach #154 | Entfernt |
 |---|---|---|---|
-| Fidelity (Playwright) | 373 Tests in 40 Specs, mit #110 weitere 11 in `108-browsertitel` | 92 Tests in 29 Specs (einschließlich 3 Anmeldungen im Setup) | 292 Tests, 12 Specs |
-| Vitest `app/frontend` | 127 Testdeklarationen in 20 Dateien, mit #110 weitere 11 in `lib/page.test.tsx` | 104 in 14 Dateien | 34 Tests, 7 Dateien |
-| Vitest `app/frontend-redaktion` | 34 in 5 Dateien | unverändert | – |
-| Go `app/backend` | 73 Testfunktionen | unverändert | – |
-| Prozesswerkzeuge `tools` | 51 Tests | unverändert | – |
+| Fidelity (Playwright) | 157 Tests in 39 Specs (einschließlich 3 Anmeldungen im Setup) | 102 Tests in 34 Specs | 55 Tests, 5 Specs |
+| Vitest `app/frontend` | 166 Testdeklarationen in 24 Dateien | 106 in 17 Dateien | 60 Deklarationen, 7 Dateien |
+| Vitest `app/frontend-redaktion` | 81 in 10 Dateien, mit #155 eine weitere | 70 in 9 Dateien | 12 Deklarationen, 1 Datei |
+| Go `app/backend` | 111 Testfunktionen, mit #155 weitere 2 | 98 | 15 |
+| Prozesswerkzeuge `tools` | 60 Tests in 11 Dateien | 46 Tests in 7 Dateien | 14 Tests, 4 Dateien |
 
-Laufzeit des Ausgangsstands im Release Gate [44547333616](https://github.com/MarvinJakob/KIPerspektiven/actions/runs/44547333616): Fidelity-Job 308 s (Image bauen 90 s, Akzeptanztests 195 s bei 596 s Testzeit auf 4 Workern), Backend 26 s, Frontends 18 s und 12 s, Prozesswerkzeuge 8 s. Die Messwerte nach der Änderung stehen im Ticket #111.
+Laufzeit des Ausgangsstands im Release Gate [47828100432](https://github.com/MarvinJakob/KIPerspektiven/actions/runs/47828100432): Fidelity-Job 192 s (Image bauen 94 s, Akzeptanztests 71 s bei 246 s Testzeit auf 4 Workern), Backend 26 s (Go-Tests 13 s), Frontends 15 s und 11 s, Prozesswerkzeuge 7 s. Die Messwerte nach der Änderung stehen im Ticket #154.
 
-## Entfernte Gruppen
+## Entfernte Gruppen (#154)
 
-Vollständig entfernt (Testzahlen aus dem Lauf 44547333616):
+Vollständig entfernt:
 
 | Gruppe | Tests | Grund |
 |---|---|---|
-| Specs 25, 37, 38, 47, 61, 63: entfernte Themen, „Mehr Themen“, Linkkarten, Profilteaser, Brotkrumen | 48 | Prüfen, dass entfernte Inhalte fehlen; kein Feature der Seite. |
-| Specs 41, 43, 56, 57, 66: Diagrammklick, Spaltenbreiten, Position der Metadaten, Lesefluss | 44 | Layoutdetails einzelner Artikel in Pixeln und je Breite. |
-| Spec 67-artikelkonten | 2 | Rollenprüfung und Leerzustand; Rechte je Rolle prüfen die Go-Tests `TestREQ64…`, den Zugriffsschutz `67-themenartikel`. |
-| Vitest `ArticleHeader`, `Diagram`, `Home`, `Profile`, `ArticleView` (seit #136 anstelle von `SoftwareDevelopment`, `i18n/softwareDevelopment` und `i18n/vibeCoding`) | 34 | CSS-Regeln und Negativprüfungen zu denselben Themen. |
+| Specs `119-profil-conference-speaker`, `131-startseite-readiness-schaltflaeche`, `132-themenpfeil`, `138-news-desktop-layout` | 25 | Wortlaut einer Liste, Farben, Abstände und Breiten in Pixeln, Varianten je Breite und Sprache. Schaltfläche und Pfeil der Startseite prüft `34-startseite-kurzcheck` je einmal. |
+| Spec `147-fidelity-tests-entwurf`, Go-Tests `TestREQ147…` mit Vorlage und `TestREQ155AC6…` (mit #155 hinzugekommen) | 2 + 6 + 2 | Wortlaut, Grafiken, Status und einmalige Umstellung eines einzelnen Artikels; kein Feature. Anlage und einmalige Überführung prüft `TestREQ136AC1…`. |
+| Go: `TestREQ64AC10…`, `TestREQ136AC2…`, `TestREQ75SeitengroesseIstZwanzig`, `TestREQ90AC4FehlerWirdProtokolliert`, `TestNewsOverviewTitle`, `TestREQ124AC11…`, `TestREQ124AC5VorschaubildDatei` | 7 | Einmalige Datenmigration, Inhalt eines Artikels, Konstante gleich Sollwert, simulierter Datenbankausfall, Wiederholung von `TestPublicPageTitles`, Momentaufnahme der Produktionsseite, Abmessungen einer Bilddatei. |
+| Vitest `design`, `consentTexts`, `i18n/news`, `i18n/profile`, `content/legal/datenschutz`, `ArticleByline`, `Post`, Redaktion `PageViewsChart` | 8 Dateien | CSS-Regeln und Farbwerte als Text, wörtliche Oberflächentexte, Pflichtangaben mit fest hinterlegten Sollwerten (bleiben in `74-datenschutz`), Negativprüfungen entfernter Inhalte, Wiederholung von `ArticleView`. |
+| Vitest `ArticleView`: Golden-Dateien unter `src/test/golden/` | 5 Dateien | Wortgetreuer Vergleich der überführten Artikel aus #136; einmalige Prüfung der Überführung. Die Regeln für Formatierung, sichere Links, Nummerierung und Lesetext bleiben. |
+| Gekürzte Vitest-Dateien `AccountMenu`, `MobileToc`, `PostRow`, `footer`, `i18n/readiness`, `articleMeta`, `messageLength`, `theme`, `Blog`, `Home`, Redaktion `navigation`, `Statistics`, `linkedin` | 13 Dateien | Varianten je Sprache, wörtliche Texte, CSS als Text, Negativprüfungen entfernter Inhalte, Wiederholungen anderer Unit-Tests. |
+| `tools/design-doc`, `fidelity-diamond`, `fidelity-guardrails`, `test-pyramid`; gekürzt `caddy-log`, `release-blockers`, `release-gate` | 14 | Wortlaut von DESIGN.md, Pixel statischer Grafiken ohne geprüftes Werkzeug, Versionsmuster des Caddy-Images, doppelte Prüfung derselben Workflow-Zeile. |
 
 Gekürzte Specs (Tests vorher → nachher):
 
 | Spec | Tests | Entfernt |
 |---|---|---|
-| `06-passwort-maskieren` | 9 → 1 | Touch, Tastatur, Fokusverlust, Wiederholung, leeres Feld, Breiten |
-| `108-browsertitel` | 11 → 4 | Fehlerseite, Weiterleitung von „/“, Themenartikel und Dimension, Titel während des Ladens, Social-Media-Titel (Regeln in `lib/page.test.tsx`, `web/meta_test.go`) |
-| `104-ninja-design` | 28 → 3 | Typografie- und Kontrastmessungen, Layoutverschiebung, Breiten, erzwungene Farben, Redaktion; Tokens bleiben in `design.test.ts` |
-| `16-darstellung` | 8 → 3 | Redaktionsvariante, ohne Einwilligung, blockierter Speicher, Tastatur, mobil |
-| `17-profil` | 6 → 2 | Reihenfolge der Abschnitte, Sprachwechsel, Breiten |
-| `18-vibe-coding` | 6 → 3 | Linkziele, Breiten |
-| `19-softwareentwicklung` | 6 → 2 | Abschnittsfolge, Verweise, Breiten |
-| `20-blog` | 7 → 4 | Leerzustand und Ladefehler, Breiten |
-| `21-redaktion-beitraege` | 13 → 6 | Fehlermeldung in der Oberfläche zusätzlich zur API, nicht existierende Ortszeiten, Verlassen-Warnung, abgelaufene Sitzung, mobil, Tastatur, Upload über die API zusätzlich zur Oberfläche |
-| `22-kontakt` | 10 → 4 | Pflichtfeldattribute, Längenbegrenzung, Server-, Netz- und Ratenfehler, Englisch, mobil |
-| `23-readiness` | 11 → 6 | Backendvariante, Lade-, Speicher- und Löschfehler, Englisch, Tastatur, mobil |
-| `24-sprache` | 10 → 4 | zweite Präfixvariante, ohne Einwilligung, blockierter Speicher, Tastatur, mobil |
-| `26-statistik` | 7 → 3 | Navigation ohne Zählung, Leerzustand und Ladefehler, unvollständige Daten, mobil |
-| `27-beratung` | 10 → 4 | Server-, Netz- und Ratenfehler, Ratenbegrenzung, Löschfehler, Englisch, mobil |
-| `28-benutzer` | 11 → 4 | ungültige Eingaben, eigenes Konto, Statuswechsel in der Oberfläche zusätzlich zur API, Fehlerfälle, mobil |
-| `34-startseite-kurzcheck` | 19 → 4 | Breiten, Fokus, reduzierte Bewegung, erzwungene Farben, Zählvarianten, Neuladen; Ablauf und Ergebnis laufen in einem Test |
-| `54-footer` | 11 → 2 | Anordnung, Absätze, Tastaturreihenfolge, Farben, 320 px; Klick auf jedes der acht Ziele |
-| `64-rollen-profile` | 20 → 5 | Rollenrechte über die API (Go-Tests `TestREQ64…`), ungültige Eingaben, Marketing-Oberfläche, zweite Breite |
-| `65-tageswerte-grafik` | 7 → 2 | 400 Tage, Tastatur, Touch, Nullwerte, Leerzustand (Regeln in `chartDays.test.ts`) |
-| `67-themenartikel` | 7 → 3 | Titel- und Autorenprüfung, Bildformate, Tastatur je Breite |
-| `74-datenschutz` | 9 → 2 | zweite Breite, Verweise aus Kontakt und Auswertung, Vergleich der Fassungen (Inhalte in `datenschutz.test.ts`) |
-| `75-blog-nachladen` | 2 → 1 | mobile Variante |
-| `76-news` | 11 → 3 | mobiles Menü, Footerlink, Leerzustände (Texte in `i18n/news.test.tsx`) |
-| `77-zeichenzaehler` | 8 → 2 | Restlänge, Emoji, Auswahl ersetzen, Sprachen, mobil (Regeln in `messageLength.test.ts`) |
-| `78-speicherwahl` | 10 → 2 | Beschriftung je Sprache, Tastatur, mobil (Texte in `consentTexts.test.ts`) |
-| `84-minuten` | 4 → 1 | Warten auf die volle Minute (bis 21 s), ungültiger Termin, zweite Breite; Regeln in `service/editorial_test.go` |
-| `85-linkedin` | 10 → 3 | geplantes Teilen (40 s Wartezeit), ausgeschaltet, Ablehnung, unklarer Ausgang, Geheimnisse, zweite Breite; Regeln in `service/social_test.go` |
-| `90-nachrichten-loeschen` | 4 → 3 | Löschfehler in der Oberfläche |
-| `98-mobiles-inhaltsverzeichnis` | 12 → 3 | Englisch, weitere Seitentypen, Breakpoint, weniger als zwei Abschnitte, Tastatur (Regeln in `toc.test.ts`, `MobileToc.test.tsx`) |
+| `103-seitenleiste` | 4 → 3 | Lage und Hintergrundfarbe der Leiste; Ziele und Markierung laufen im Test zum Einklappen mit |
+| `104-ninja-design` | 3 → 1 | Farbwerte hell und dunkel |
+| `108-browsertitel` | 4 → 3 | englische Variante des Direktaufrufs (Seitennamen je Sprache in `lib/page.test.tsx`) |
+| `121-kontomenue` | 5 → 3 | Lage und Fläche bei drei Breiten und zwei Farbschemata, Zusammenspiel der Menüs, Leertaste, Tab, Fokusrahmen (Schließwege in `AccountMenu.test.tsx`) |
+| `124-strukturierte-daten` | 9 → 2 | Seitentypen, Titelbild, noindex und bisherige Kopfangaben (Go-Tests `TestREQ124…`) |
+| `136-wysiwyg-editor` | 9 → 3 | Inhalt und Gestaltung der überführten Artikel, Backend-Ablehnung (Go-Tests `TestREQ136…`), Werkzeugleiste bei 375 px, Verlassen-Warnung |
+| `141-themenartikel-vorschau` | 6 → 5 | Positionen und Maße aller Elemente in drei Layouts und zwei Breiten, Ladefehler, Tastaturvariante (`ArticlePreview.test.tsx`, Go-Tests `TestREQ141…`); Rückkehr zum Editor läuft im Test zur Sprachfassung mit |
+| `18-vibe-coding` | 3 → 3 | Sprunglinks: erster und letzter Eintrag statt aller fünf |
+| `22-kontakt` | 4 → 4 | Leerzustand und Ladefehler des Eingangs |
+| `23-readiness` | 7 → 5 | wortgetreuer Vergleich mit dem Mock; „ohne Einwilligung wird nichts übertragen“ läuft im Test der Auswertung mit |
+| `27-beratung` | 4 → 3 | Anfrage und Feldfehler laufen in einem Durchgang der Selbsteinschätzung |
+| `34-startseite-kurzcheck` | 4 → 4 | Position des Hero; neu: Schaltfläche „KI Readiness“ und Pfeil der Themenzeile |
+| `54-footer` | 2 → 1 | englische Variante (`footer.test.ts`) |
+| `65-tageswerte-grafik` | 2 → 1 | Negativprüfung der entfernten Tagestabelle |
+| `74-datenschutz` | 4 → 2 | Verweise aus Kontaktformular und Selbsteinschätzung |
+| `76-news` | 3 → 2 | englische Variante der Navigation |
 
 ## Features der Seite und ihre Tests
 
@@ -72,34 +65,36 @@ Gekürzte Specs (Tests vorher → nachher):
 
 | Feature | Fidelity (`app/e2e/tests`) | Unit |
 |---|---|---|
-| Startseite mit Themenliste und KI-Readiness-Kurzcheck | `34-startseite-kurzcheck` (4): Einstiege, Themenzeilen, Kurzcheck mit Ergebnis, Sprachwechsel | – |
-| Themenartikel „Vibe Coding“ | `18-vibe-coding` (3): Inhalt DE/EN, Sprunglinks, Grafik | `ArticleByline`, `articleMeta` |
-| Themenartikel „Softwareentwicklung“ | `19-softwareentwicklung` (2): Inhalt mit Autor, Stand und Lesezeit, Grafiken | `ArticleByline`, `articleMeta` |
-| Redaktionelle Themenartikel | `67-themenartikel` (3): Inhalt und Status öffentlich, Zugriffsschutz, Editor | `ArticleBlocks`, Go `TestArticleValidation` |
-| Vorschau für Themenartikel | `141-themenartikel-vorschau` (6): Vorschau mit ungespeichertem Stand, Gleichheit mit der veröffentlichten Seite auf Desktop und mobil, Sprachfassung, Rückkehr zum Editor, Zugriffsschutz, Hinweise bei leerer Fassung und Ladefehler. Breiten, Ladefehler und Tastatur sind hier eigene Kriterien (REQ-141-AC2, AC4, AC6). | `articlePreview` (beide Frontends), `ArticlePreview`, `toc`, Go `TestREQ141…` |
-| Entwurf „Fidelity Tests“ (#147) mit kleinen Grafiken (#155) | `147-fidelity-tests-entwurf` (2): Entwurf in Redaktion, Editor und Vorschau beider Fassungen mit Grafiken in 360 px Höhe, Feld „Größe“ und Umstellen auf volle Breite; ohne Sitzung weder abrufbar noch auffindbar. Die Maße der Grafiken sind hier ein eigenes Kriterium (REQ-155-AC1). | Go `TestREQ147…`: Abgleich mit der Textvorlage (`service/testdata/fidelity-tests-v1_de.md`), Grafiken aus `res`, englische Fassung, einmalige Anlage. Go `TestREQ155…`, `TestArticleValidation`: Größenangabe und einmalige Umstellung. `ArticleBlocks` (Kennzeichnung kleiner Grafiken), `articleDoc` (Größe bleibt im Editor erhalten) |
-| News: Übersicht, Beitrag, Nachladen | `20-blog` (4), `75-blog-nachladen` (1), `76-news` (3) | `Blog`, `i18n/news`, `PostAuthor`, Go `TestREQ75…`, `TestNewsOverviewTitle` |
+| Startseite mit Themenliste und KI-Readiness-Kurzcheck | `34-startseite-kurzcheck` (4): Einstieg mit Schaltfläche „KI Readiness“, Themenzeilen mit Pfeil, Kurzcheck mit Ergebnis, Sprachwechsel | `Home` |
+| Themenartikel „Vibe Coding“ | `18-vibe-coding` (3): Inhalt DE/EN, Sprunglinks, Grafik | `ArticleView`, `articleMeta` |
+| Themenartikel „Softwareentwicklung“ | `19-softwareentwicklung` (2): Inhalt mit Autor, Stand und Lesezeit, Grafiken | `ArticleView`, `articleMeta` |
+| Redaktionelle Themenartikel | `67-themenartikel` (3): Inhalt und Status öffentlich, Zugriffsschutz, Editor | `ArticleBlocks`, Go `TestArticleValidation`, `TestREQ136…` |
+| Bildgröße in Themenartikeln (#155) | – (Maße bei der Umsetzung einmalig nachgewiesen, Ticket #155) | `ArticleBlocks`, `articleDoc`, Go `TestArticleValidation` |
+| Vorschau für Themenartikel | `141-themenartikel-vorschau` (5): Vorschau mit ungespeichertem Stand, gleicher Aufbau wie die veröffentlichte Seite, Sprachfassung mit Rückkehr zum Editor, Hinweis bei leerer Fassung, Zugriffsschutz | `articlePreview` (beide Frontends), `ArticlePreview`, Go `TestREQ141…` |
+| News: Übersicht, Beitrag, Nachladen | `20-blog` (4), `75-blog-nachladen` (1), `76-news` (2) | `Blog`, `PostRow`, `PostAuthor`, Go `TestREQ75…` |
 | Mobiles Inhaltsverzeichnis | `98-mobiles-inhaltsverzeichnis` (3): Abschnitte, Markierung, Sprung | `toc`, `MobileToc` |
 | Profil | `17-profil` (2): Inhalt DE/EN, Einstiege und Kontaktziele | – |
-| KI-Selbsteinschätzung (Readiness) | `23-readiness` (7): Übersicht nach Mock mit Aufklappen und Einstieg, Wortlaut der Übersicht, Dimension, Bewertung, Auswertung, Speicherung mit und ohne Einwilligung | `i18n/readiness` |
-| Beratungsanfrage | `27-beratung` (4): Anfrage, Feldfehler, Zugriffsschutz, Verwaltung mit Löschen | Go `TestREQ90AC5…` |
+| KI-Selbsteinschätzung (Readiness) | `23-readiness` (5): Übersicht mit Aufklappen und Einstieg, Dimension, Bewertung, Auswertung ohne Übertragung, Speicherung mit Einwilligung | `i18n/readiness` |
+| Beratungsanfrage | `27-beratung` (3): Anfrage mit Feldfehler, Zugriffsschutz, Verwaltung mit Löschen | Go `TestREQ90AC5…` |
 | Kontaktformular mit Zeichenzähler | `22-kontakt` (4): Senden, Feldfehler, Zugriffsschutz, Eingang; `77-zeichenzaehler` (2) | `messageLength` |
 | Sprache | `24-sprache` (4): Präfix, Wechsel, Browsersprache, gespeicherte Wahl | – |
-| Browsertitel | `108-browsertitel` (4): Direktaufruf DE/EN, Inhaltstitel, Seiten- und Sprachwechsel | `lib/page`, Go `web/meta_test.go` |
-| Darstellung hell/dunkel und Ninja-Design | `16-darstellung` (3), `104-ninja-design` (3): Farben hell/dunkel, Schriften vom eigenen Server | `theme`, `design` |
-| Cookie-Dialog und Speicherwahl | `78-speicherwahl` (2) | `consentTexts` |
-| Footer und Datenschutzerklärung | `54-footer` (2), `74-datenschutz` (4): Pflichtangaben DE/EN, Verweise aus Kontakt und Auswertung | `footer`, `content/legal/datenschutz` (nur Pflichtangaben, #128) |
+| Browsertitel | `108-browsertitel` (3): Direktaufruf, Inhaltstitel, Seiten- und Sprachwechsel | `lib/page`, Go `web/meta_test.go` |
+| Strukturierte Daten und Vorschaubild | `124-strukturierte-daten` (2): Startseite mit abrufbarem Vorschaubild, Beitrag mit Sonderzeichen | Go `TestREQ124…` |
+| Darstellung hell/dunkel, Schriften vom eigenen Server | `16-darstellung` (3), `104-ninja-design` (1) | `theme` |
+| Cookie-Dialog und Speicherwahl | `78-speicherwahl` (2) | – |
+| Footer und Datenschutzerklärung | `54-footer` (1), `74-datenschutz` (2): Pflichtangaben DE/EN | `footer` |
 
 ### Redaktionssystem
 
 | Feature | Fidelity | Unit |
 |---|---|---|
-| Kontomenü am Kontosymbol und Anmeldung über die Anmeldeseite (#121, #109) | `121-kontomenue` (5): Öffnen, Schließen und Tastatur, Lage und Fläche bei 320/375/1280 px hell und dunkel, Weg über die Anmeldeseite samt Direktaufruf von `/redaktion`, bestehende Sitzung, Zusammenspiel mit Themen- und Hauptmenü; `support/auth.setup.ts` (3), `21-redaktion-beitraege` REQ-21-AC1 | `AccountMenu`, Go `TestREQ109AC4…`, `TestREQ64…` |
-| Einklappbare Seitenleiste und überlagernde Navigation in der schmalen Ansicht (#103) | `103-seitenleiste` (4): Ziele und aktiver Bereich, Einklappen mit gespeichertem Zustand, Navigation unter 900 px, Ziele und Zugriffsschutz für Marketing | `lib/navigation` |
+| Kontomenü am Kontosymbol und Anmeldung über die Anmeldeseite (#121, #109) | `121-kontomenue` (3): Öffnen und Schließen, Weg über die Anmeldeseite samt Direktaufruf von `/redaktion`, bestehende Sitzung; `support/auth.setup.ts` (3), `21-redaktion-beitraege` REQ-21-AC1 | `AccountMenu`, Go `TestREQ109AC4…`, `TestREQ64…` |
+| Einklappbare Seitenleiste und überlagernde Navigation in der schmalen Ansicht (#103) | `103-seitenleiste` (3): Ziele mit Einklappen und gespeichertem Zustand, Navigation unter 900 px, Ziele und Zugriffsschutz für Marketing | `lib/navigation` |
 | Beiträge schreiben, veröffentlichen, zurücknehmen, Titelbild | `21-redaktion-beitraege` (6) | `PostParts` |
+| Themenartikel im WYSIWYG-Editor (#136) | `136-wysiwyg-editor` (3): Speichern ohne Änderung erhält den Inhalt, Schreiben und Formatieren, Layout-Elemente und Links | `articleDoc`, Go `TestREQ136…` |
 | Veröffentlichung auf die Minute planen | `84-minuten` (1): Termin im Editor | Go `TestREQ84…` |
 | Benutzer, Rollen, Autorenprofil | `28-benutzer` (4), `64-rollen-profile` (5), `06-passwort-maskieren` (1) | `permissions`, Go `TestREQ64…` |
-| Statistik mit Tageswerten und Tagesdurchschnitt der Besucher | `26-statistik` (3), `65-tageswerte-grafik` (2), `140-tagesdurchschnitt` (2): Durchschnitt je Zeitraum mit Datenlücke und schmalem Bildschirm, „Gesamt“ gegen das Backend | `chartDays`, `PageViewsChart`, `visitorAverage`, `Statistics`, Go `TestREQ26…` |
+| Statistik mit Tageswerten und Tagesdurchschnitt der Besucher | `26-statistik` (3), `65-tageswerte-grafik` (1), `140-tagesdurchschnitt` (2) | `chartDays`, `visitorAverage`, `Statistics`, Go `TestREQ26…` |
 | Nachrichten löschen und Löschfristen | `90-nachrichten-loeschen` (3) | Go `TestREQ90…` |
 | LinkedIn: verbinden und Beiträge teilen | `85-linkedin` (3): Rechte, Verbindung, Teilen | `lib/linkedin`, Go `TestREQ85…` |
 
@@ -109,4 +104,5 @@ Gekürzte Specs (Tests vorher → nachher):
 |---|---|
 | Testauswahl im Merge Gate | `tools/affected-tests.test.mjs`, `tools/e2e-phases.test.mjs` |
 | Release Gate, Ticketübergabe, Release-Blocker | `tools/release-gate.test.mjs`, `tools/release-handover.test.mjs`, `tools/release-blockers.test.mjs` |
-| Zugriffsprotokoll (Caddy) und Design-Dokument | `tools/caddy-log.test.mjs`, `tools/design-doc.test.mjs`, `tools/worker.test.mjs` |
+| Zugriffsprotokoll (Caddy) | `tools/caddy-log.test.mjs` |
+| Früherer Agentenprozess (`tools/worker.mjs`) | `tools/worker.test.mjs` |

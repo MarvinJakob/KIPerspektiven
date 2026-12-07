@@ -137,6 +137,7 @@ func (e *Editorial) notifyPublished() {
 	}
 }
 
+// NewEditorial erzeugt den Dienst der Redaktion für Beiträge und Themenartikel.
 func NewEditorial(db *sql.DB) *Editorial {
 	return &Editorial{db: db, q: store.New(db), now: time.Now}
 }
@@ -162,7 +163,7 @@ func (e *Editorial) Posts(ctx context.Context) ([]EditorPostSummary, error) {
 		}
 		titles[tr.PostID][Lang(tr.Lang)] = tr.Title
 	}
-	topics, err := e.topicSlugs(ctx, ids)
+	topics, err := topicSlugs(ctx, e.q, ids)
 	if err != nil {
 		return nil, err
 	}
@@ -183,11 +184,19 @@ func (e *Editorial) Post(ctx context.Context, id int64) (EditorPost, error) {
 	return e.load(ctx, e.q, id)
 }
 
-func (e *Editorial) load(ctx context.Context, q *store.Queries, id int64) (EditorPost, error) {
+// getPost liest die Zeile eines Beitrags. Gibt es ihn nicht, liefert es ErrNotFound.
+func getPost(ctx context.Context, q *store.Queries, id int64) (store.Post, error) {
 	row, err := q.GetPostByID(ctx, id)
 	if errors.Is(err, sql.ErrNoRows) {
-		return EditorPost{}, ErrNotFound
+		return store.Post{}, ErrNotFound
 	}
+	return row, err
+}
+
+// load liest einen Beitrag mit Fassungen, Themen, Titelbild und LinkedIn-Status über q, also auch innerhalb
+// einer Transaktion.
+func (e *Editorial) load(ctx context.Context, q *store.Queries, id int64) (EditorPost, error) {
+	row, err := getPost(ctx, q, id)
 	if err != nil {
 		return EditorPost{}, err
 	}
@@ -203,7 +212,7 @@ func (e *Editorial) load(ctx context.Context, q *store.Queries, id int64) (Edito
 			}
 		}
 	}
-	topics, err := (&Editorial{q: q}).topicSlugs(ctx, []int64{id})
+	topics, err := topicSlugs(ctx, q, []int64{id})
 	if err != nil {
 		return EditorPost{}, err
 	}
@@ -241,8 +250,8 @@ func (e *Editorial) load(ctx context.Context, q *store.Queries, id int64) (Edito
 }
 
 // topicSlugs liefert je Beitrag die Slugs der zugeordneten Themen in der Reihenfolge der Themen.
-func (e *Editorial) topicSlugs(ctx context.Context, ids []int64) (map[int64][]string, error) {
-	topics, err := e.q.ListTopics(ctx)
+func topicSlugs(ctx context.Context, q *store.Queries, ids []int64) (map[int64][]string, error) {
+	topics, err := q.ListTopics(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -250,7 +259,7 @@ func (e *Editorial) topicSlugs(ctx context.Context, ids []int64) (map[int64][]st
 	for _, t := range topics {
 		slug[t.ID] = t.Slug
 	}
-	links, err := e.q.ListPostTopics(ctx, ids)
+	links, err := q.ListPostTopics(ctx, ids)
 	if err != nil {
 		return nil, err
 	}
@@ -285,16 +294,16 @@ func (e *Editorial) write(ctx context.Context, id int64, in PostInput) (EditorPo
 	defer tx.Rollback()
 	q := e.q.WithTx(tx)
 
-	var coverID sql.NullInt64
+	var (
+		coverID sql.NullInt64
+		curSlug string // bisheriges URL-Kürzel eines bestehenden Beitrags
+	)
 	if id != 0 {
-		cur, err := q.GetPostByID(ctx, id)
-		if errors.Is(err, sql.ErrNoRows) {
-			return EditorPost{}, ErrNotFound
-		}
+		cur, err := getPost(ctx, q, id)
 		if err != nil {
 			return EditorPost{}, err
 		}
-		coverID = cur.CoverMediaID
+		coverID, curSlug = cur.CoverMediaID, cur.Slug
 		if Status(cur.Status) == StatusPublished {
 			if err := publishable(texts, coverID.Valid); err != nil {
 				return EditorPost{}, err
@@ -313,7 +322,7 @@ func (e *Editorial) write(ctx context.Context, id int64, in PostInput) (EditorPo
 	if err != nil {
 		return EditorPost{}, err
 	}
-	slug, err := e.chooseSlug(ctx, q, id, in.Slug, texts)
+	slug, err := chooseSlug(ctx, q, id, in.Slug, curSlug, texts)
 	if err != nil {
 		return EditorPost{}, err
 	}
@@ -327,7 +336,7 @@ func (e *Editorial) write(ctx context.Context, id int64, in PostInput) (EditorPo
 		_, err = q.UpdatePost(ctx, store.UpdatePostParams{Slug: slug, Featured: in.Featured, UpdatedAt: now, ID: id})
 	}
 	if err != nil {
-		if strings.Contains(err.Error(), "UNIQUE") {
+		if isUniqueViolation(err) {
 			return EditorPost{}, ErrSlugTaken
 		}
 		return EditorPost{}, err
@@ -435,7 +444,7 @@ func (e *Editorial) Schedule(ctx context.Context, id int64, at time.Time) (Edito
 		return EditorPost{}, err
 	}
 	n, err := e.q.SchedulePost(ctx, store.SchedulePostParams{
-		ScheduledAt: sql.NullString{String: formatTime(at), Valid: true}, UpdatedAt: formatTime(e.now()), ID: id,
+		ScheduledAt: nullTime(at), UpdatedAt: formatTime(e.now()), ID: id,
 	})
 	if err != nil {
 		return EditorPost{}, err
@@ -464,7 +473,7 @@ func (e *Editorial) Unschedule(ctx context.Context, id int64) (EditorPost, error
 // verliert er nur seinen Zeitpunkt und bleibt „In Arbeit“.
 func (e *Editorial) PublishDue(ctx context.Context) (published, skipped []int64, err error) {
 	now := e.now()
-	due, err := e.q.ListDuePosts(ctx, sql.NullString{String: formatTime(now), Valid: true})
+	due, err := e.q.ListDuePosts(ctx, nullTime(now))
 	if err != nil {
 		return nil, nil, err
 	}
@@ -479,7 +488,7 @@ func (e *Editorial) PublishDue(ctx context.Context) (published, skipped []int64,
 		if publishable(p.Texts, p.Cover != nil) != nil {
 			// Nur einen weiterhin fälligen Termin entfernen, nicht einen inzwischen verschobenen (Ticket #30).
 			n, err := e.q.UnscheduleDuePost(ctx, store.UnscheduleDuePostParams{
-				UpdatedAt: formatTime(now), ID: d.ID, Now: sql.NullString{String: formatTime(now), Valid: true},
+				UpdatedAt: formatTime(now), ID: d.ID, Now: nullTime(now),
 			})
 			if err != nil {
 				return published, skipped, err
@@ -521,7 +530,7 @@ func (e *Editorial) publishScheduled(ctx context.Context, id int64, neverPublish
 	}
 	first := neverPublished && !cur.PublishedAt.Valid
 	n, err := q.PublishScheduledPost(ctx, store.PublishScheduledPostParams{
-		UpdatedAt: formatTime(now), ID: id, Now: sql.NullString{String: formatTime(now), Valid: true},
+		UpdatedAt: formatTime(now), ID: id, Now: nullTime(now),
 	})
 	if err != nil || n == 0 {
 		return nil, err
@@ -547,10 +556,7 @@ func (e *Editorial) SetCover(ctx context.Context, id int64, img media.Stored) (E
 	}
 	defer tx.Rollback()
 	q := e.q.WithTx(tx)
-	cur, err := q.GetPostByID(ctx, id)
-	if errors.Is(err, sql.ErrNoRows) {
-		return EditorPost{}, nil, ErrNotFound
-	}
+	cur, err := getPost(ctx, q, id)
 	if err != nil {
 		return EditorPost{}, nil, err
 	}
@@ -563,7 +569,7 @@ func (e *Editorial) SetCover(ctx context.Context, id int64, img media.Stored) (E
 	}
 	var old *MediaFile
 	if cur.CoverMediaID.Valid {
-		if old, err = e.dropMedia(ctx, q, cur.CoverMediaID.Int64, mediaID); err != nil {
+		if old, err = dropMedia(ctx, q, cur.CoverMediaID.Int64, mediaID); err != nil {
 			return EditorPost{}, nil, err
 		}
 	}
@@ -587,10 +593,7 @@ func (e *Editorial) RemoveCover(ctx context.Context, id int64) (EditorPost, *Med
 	}
 	defer tx.Rollback()
 	q := e.q.WithTx(tx)
-	cur, err := q.GetPostByID(ctx, id)
-	if errors.Is(err, sql.ErrNoRows) {
-		return EditorPost{}, nil, ErrNotFound
-	}
+	cur, err := getPost(ctx, q, id)
 	if err != nil {
 		return EditorPost{}, nil, err
 	}
@@ -599,7 +602,7 @@ func (e *Editorial) RemoveCover(ctx context.Context, id int64) (EditorPost, *Med
 		if _, err := q.SetPostCover(ctx, store.SetPostCoverParams{UpdatedAt: formatTime(e.now()), ID: id}); err != nil {
 			return EditorPost{}, nil, err
 		}
-		if old, err = e.dropMedia(ctx, q, cur.CoverMediaID.Int64, 0); err != nil {
+		if old, err = dropMedia(ctx, q, cur.CoverMediaID.Int64, 0); err != nil {
 			return EditorPost{}, nil, err
 		}
 	}
@@ -612,7 +615,7 @@ func (e *Editorial) RemoveCover(ctx context.Context, id int64) (EditorPost, *Med
 
 // dropMedia löscht ein Bild aus der Datenbank. Ist keepAltsFor gesetzt, übernimmt dieses Bild vorher
 // die Alternativtexte.
-func (e *Editorial) dropMedia(ctx context.Context, q *store.Queries, mediaID, keepAltsFor int64) (*MediaFile, error) {
+func dropMedia(ctx context.Context, q *store.Queries, mediaID, keepAltsFor int64) (*MediaFile, error) {
 	m, err := q.GetMedia(ctx, mediaID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
@@ -663,10 +666,7 @@ func (e *Editorial) Delete(ctx context.Context, id int64) (*MediaFile, error) {
 	}
 	defer tx.Rollback()
 	q := e.q.WithTx(tx)
-	cur, err := q.GetPostByID(ctx, id)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, ErrNotFound
-	}
+	cur, err := getPost(ctx, q, id)
 	if err != nil {
 		return nil, err
 	}
@@ -675,7 +675,7 @@ func (e *Editorial) Delete(ctx context.Context, id int64) (*MediaFile, error) {
 	}
 	var old *MediaFile
 	if cur.CoverMediaID.Valid {
-		if old, err = e.dropMedia(ctx, q, cur.CoverMediaID.Int64, 0); err != nil {
+		if old, err = dropMedia(ctx, q, cur.CoverMediaID.Int64, 0); err != nil {
 			return nil, err
 		}
 	}
@@ -782,8 +782,9 @@ func resolveTopics(ctx context.Context, q *store.Queries, slugs []string) ([]int
 var slugPattern = regexp.MustCompile(`^[a-z0-9]+(?:-[a-z0-9]+)*$`)
 
 // chooseSlug prüft ein angegebenes URL-Kürzel oder erzeugt eines aus dem Titel. Ein erzeugtes Kürzel
-// erhält bei Bedarf eine Nummer, ein angegebenes muss frei sein.
-func (e *Editorial) chooseSlug(ctx context.Context, q *store.Queries, id int64, want string, texts []PostText) (string, error) {
+// erhält bei Bedarf eine Nummer, ein angegebenes muss frei sein. Ein bestehender Beitrag (id ungleich 0)
+// behält ohne Angabe sein bisheriges Kürzel current, das der Aufrufer in derselben Transaktion gelesen hat.
+func chooseSlug(ctx context.Context, q *store.Queries, id int64, want, current string, texts []PostText) (string, error) {
 	want = strings.TrimSpace(want)
 	taken := func(s string) (bool, error) {
 		other, err := q.GetPostIDBySlug(ctx, s)
@@ -806,11 +807,7 @@ func (e *Editorial) chooseSlug(ctx context.Context, q *store.Queries, id int64, 
 		return want, nil
 	}
 	if id != 0 { // bestehender Beitrag ohne Angabe: Kürzel bleibt
-		cur, err := q.GetPostByID(ctx, id)
-		if err != nil {
-			return "", err
-		}
-		return cur.Slug, nil
+		return current, nil
 	}
 	base := Slugify(texts[0].Title)
 	if base == "" {
@@ -855,6 +852,12 @@ func Slugify(title string) string {
 	return out
 }
 
+// nullTime liefert einen Zeitpunkt in der gespeicherten Form (formatTime) für eine Spalte, die NULL sein darf.
+func nullTime(t time.Time) sql.NullString {
+	return sql.NullString{String: formatTime(t), Valid: true}
+}
+
+// optTime liest einen gespeicherten Zeitpunkt; NULL und leer ergeben nil.
 func optTime(s sql.NullString) *time.Time {
 	if !s.Valid || s.String == "" {
 		return nil

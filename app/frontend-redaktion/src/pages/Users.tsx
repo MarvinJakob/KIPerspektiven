@@ -1,14 +1,11 @@
 import { useId, useState } from 'react';
-import { ApiError, useMe } from '../api/client';
+import { failure, useMe } from '../api/client';
 import { useCreateUser, useSetUserActive, useSetUserRoles, useUsers, type User } from '../api/users';
 import { Loading, Page } from '../components/Layout';
 import { PasswordInput } from '../components/PasswordInput';
 import { formatDate } from '../components/PostParts';
+import { MIN_PASSWORD } from '../lib/password';
 import { ROLES, type Role } from '../lib/permissions';
-
-const MIN_PASSWORD = 10;
-
-const failure = (e: unknown, fallback: string) => (e instanceof ApiError && e.status < 500 ? e.message : fallback);
 
 /**
  * Benutzerverwaltung für Admin-Konten (Anforderung 11, Ticket #64): Konten mit Rollen anzeigen und anlegen,

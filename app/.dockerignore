@@ -1,0 +1,27 @@
+# Build-Kontext des Images (Dockerfile). Was hier steht, gelangt nicht in den Build und macht dessen Cache nicht
+# ungültig: Änderungen nur an Tests, Dokumentation oder Auslieferung bauen das Image aus dem Cache (#154).
+
+# Lokale Erzeugnisse; die Frontends baut das Dockerfile selbst
+.build
+**/node_modules
+backend/internal/web/dist
+
+# Lokale Konfiguration mit Zugangsdaten
+.env*
+
+# Wird vom Dockerfile nicht kopiert
+docs
+e2e
+deploy
+compose*.yaml
+Makefile
+README.md
+renovate.json
+
+# Tests und Testdaten gehören nicht ins Image; sie laufen als eigene Jobs (.github/workflows/tests.yml)
+**/*.test.ts
+**/*.test.tsx
+**/*_test.go
+**/testdata
+backend/internal/store/storetest
+**/vitest.config.ts

@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { canRetry, enableBlocker, shareLabel, type LinkedInSettings, type LinkedInShare } from './linkedin';
-import { can, type Role } from './permissions';
 
 // Ticket #85: LinkedIn-Einstellungen und LinkedIn-Status am Beitrag. Sollwerte aus der Spezifikation REQ-85.
-// Fidelity-Test: app/e2e/tests/85-linkedin.spec.ts.
+// Fidelity-Test: app/e2e/tests/85-linkedin.spec.ts. Dass nur Admins die Einstellungen sehen (REQ-85-AC4), prüft
+// lib/navigation.test.ts über die Ziele je Rolle.
 
 const connected: LinkedInSettings = {
   appConfigured: true,
@@ -48,12 +48,5 @@ describe('LinkedIn-Status am Beitrag', () => {
       true,
       false,
     ]);
-  });
-});
-
-describe('Einstellungen je Rolle', () => {
-  it('REQ-85-AC4: nur Admins sehen die Einstellungen', () => {
-    const roles: Role[][] = [['editor'], ['marketing'], ['editor', 'marketing'], ['admin']];
-    expect(roles.map((r) => can(r, 'settings'))).toEqual([false, false, false, true]);
   });
 });

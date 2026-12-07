@@ -11,7 +11,8 @@ import (
 
 // Handler der Beratungsanfragen (Ticket #136, ADR 0011). Den öffentlichen Schreibzugriff prüft guard auf die
 // Herkunft, limitBody begrenzt seinen Anfragetext (maxPublicWriteBytes). /api/admin/consultation-requests*
-// verlangt wie alle Redaktionspfade eine Sitzung mit Redaktionsrolle.
+// verlangt zum Lesen eine Sitzung mit Rolle marketing oder admin, zum Löschen die Rolle admin (Ticket #64,
+// siehe allowed).
 
 // Begrenzung angenommener Beratungsanfragen je IP-Adresse. Sie bremst massenhaft eingetragene fremde
 // Adressen, ohne Personen zu behindern, die sich vertippt haben und erneut senden.
@@ -39,7 +40,7 @@ func (s *apiServer) RequestConsultation(ctx context.Context, req api.RequestCons
 		return nil, err
 	}
 	attempt.Count()
-	// Ohne Adresse: Das Protokoll enthält keine personenbezogenen Inhalte (ARCHITECTURE.md, Abschnitt 10).
+	// Ohne Adresse: Das Protokoll enthält keine personenbezogenen Inhalte.
 	s.log.Info("beratungsanfrage eingegangen")
 	return api.RequestConsultation204Response{}, nil
 }

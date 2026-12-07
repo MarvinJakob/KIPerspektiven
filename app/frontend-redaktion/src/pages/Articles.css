@@ -11,6 +11,5 @@
 .article-editor button:disabled { cursor: default; }
 .article-actions { display: flex; flex-wrap: wrap; align-items: end; gap: .6rem; margin-block: .75rem; }
 .article-actions label { max-width: 100%; }
-.article-image-preview { display: block; max-width: 100%; max-height: 12rem; }
 /* #141: Die Vorschau-Schaltfläche steht auf der Grundlinie der Auswahlfelder. */
 .article-actions > .article-preview { margin-block: .65rem; }

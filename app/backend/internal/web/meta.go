@@ -10,10 +10,10 @@ import (
 	"ki-web/backend/internal/service"
 )
 
-// SiteName ist der Arbeitstitel der Webseite (Design.md: Platzhalter für Name und Logo).
+// SiteName ist der Name der Webseite im Browser-Tab, in og:site_name und in den strukturierten Daten.
 const SiteName = "KI Perspektiven"
 
-// Meta beschreibt die Angaben im <head> einer öffentlichen Seite (ARCHITECTURE.md, Abschnitt 6).
+// Meta beschreibt die Angaben im <head> einer öffentlichen Seite (ARCHITECTURE.md, Abschnitt 3).
 type Meta struct {
 	Lang service.Lang
 	// Title steht im Browser-Tab (Anforderung #108): Websitename, danach der Seitenname.
@@ -43,6 +43,7 @@ type Alternate struct {
 	Href     string
 }
 
+// OGLocale liefert den Wert für og:locale: en_GB für die englische Fassung, sonst de_DE.
 func (m Meta) OGLocale() string {
 	if m.Lang == service.EN {
 		return "en_GB"

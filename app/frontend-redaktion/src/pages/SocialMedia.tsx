@@ -1,10 +1,11 @@
 import { useEffect, useId, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { ApiError } from '../api/client';
-import { LANGS, LANG_NAMES, type Lang } from '../api/posts';
+import { failure } from '../api/client';
+import { LANGS, type Lang } from '../api/posts';
 import { useConnectLinkedIn, useDisconnectLinkedIn, useLinkedInSettings, useSaveLinkedInSettings } from '../api/social';
 import { Loading, Page } from '../components/Layout';
 import { formatDate } from '../components/PostParts';
+import { LANG_NAMES } from '../lib/format';
 import { connectResult, enableBlocker, type LinkedInSettings } from '../lib/linkedin';
 
 // Ticket #85: „Einstellungen → Social Media → LinkedIn“. Nur Admin-Konten; das Backend prüft dieselbe Regel bei
@@ -109,13 +110,13 @@ export function LinkedInSettingsPage() {
       await save.mutateAsync({ enabled, preferredLang: lang });
       setSaved(true);
     } catch (err) {
-      setError(err instanceof ApiError && err.status < 500 ? err.message : 'Speichern ist gerade nicht möglich. Bitte erneut versuchen.');
+      setError(failure(err, 'Speichern ist gerade nicht möglich. Bitte erneut versuchen.'));
     }
   };
   const onConnect = () => {
     setError('');
     connect.mutate(undefined, {
-      onError: (err) => setError(err instanceof ApiError && err.status < 500 ? err.message : 'Die Verbindung zu LinkedIn konnte nicht begonnen werden.'),
+      onError: (err) => setError(failure(err, 'Die Verbindung zu LinkedIn konnte nicht begonnen werden.')),
     });
   };
 

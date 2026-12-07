@@ -18,8 +18,9 @@ const number = (i: number) => String(i + 1).padStart(2, '0');
 
 /**
  * Startseite nach dem Home-Mock .mock/home/ (Ticket #34): typografischer Hero, zwei nummerierte Themenzeilen,
- * KI-Readiness-Kurzcheck (Variante 7) als letzter Abschnitt. Den Profilteaser „Über mich“ hat #47 entfernt; das Profil
- * bleibt über die Hauptnavigation erreichbar. Ohne Bilder und Illustrationen.
+ * KI-Readiness-Kurzcheck (Variante 7) als letzter Abschnitt. Unter den beiden festen Themenzeilen folgt je
+ * veröffentlichtem Themenartikel eine weitere Zeile (GET /api/articles). Den Profilteaser „Über mich“ hat #47
+ * entfernt; das Profil bleibt über die Hauptnavigation erreichbar. Ohne Bilder und Illustrationen.
  * Im Hero steht seit #131 nur noch der Primärbutton zur Seite „KI Readiness“.
  */
 export function Home() {

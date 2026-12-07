@@ -1,14 +1,12 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { ApiError } from '../api/client';
+import { failure } from '../api/client';
 import { useChangePassword, useProfile, useSaveDisplayName, useUploadAvatar, type Profile } from '../api/profile';
 import { Loading, Page } from '../components/Layout';
 import { PasswordInput } from '../components/PasswordInput';
+import { MIN_PASSWORD } from '../lib/password';
 import { rolesLabel } from '../lib/permissions';
 
-const MIN_PASSWORD = 10;
 const MAX_NAME = 80;
-
-const failure = (e: unknown, fallback: string) => (e instanceof ApiError && e.status < 500 ? e.message : fallback);
 
 /**
  * Eigenes Profil (Ticket #64): Anzeigename, Profilbild und Passwort. Jedes angemeldete Konto erreicht die Seite.
