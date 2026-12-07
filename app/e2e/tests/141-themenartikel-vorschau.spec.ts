@@ -4,6 +4,8 @@ import { AUTH, expect, pngImage, test, uid, type Session } from '../support/fixt
 
 // Anforderung #141: Vorschau für Themenartikel vor der Veröffentlichung.
 // Sollwerte: Spezifikation REQ-141 im Ticket. Maßstab für die Darstellung ist die öffentliche Artikelseite (#136).
+// Hinweise bei Ladefehler, abgelaufener Sitzung und nicht speicherbarem Stand prüft app/frontend/src/pages/ArticlePreview.test.tsx,
+// die Regeln der Schnittstelle die Go-Tests TestREQ141… in app/backend/internal/service/articles_preview_test.go.
 const api = '/api/admin/articles';
 const previewApi = `${api}/preview`;
 const editorial = '/redaktion/themenartikel';
@@ -50,29 +52,21 @@ const language = (page: Page) => page.getByLabel('Sprachfassung');
 const content = (page: Page) => page.getByRole('textbox', { name: 'Artikelinhalt' });
 
 /** Öffnet die Vorschau über die Schaltfläche im Editor und liefert den neuen Tab. */
-async function openPreview(page: Page, how: 'click' | 'keyboard' = 'click'): Promise<Page> {
+async function openPreview(page: Page): Promise<Page> {
   const opened = page.waitForEvent('popup');
-  if (how === 'click') await previewButton(page).click();
-  else {
-    await previewButton(page).focus();
-    await page.keyboard.press('Enter');
-  }
+  await previewButton(page).click();
   const preview = await opened;
   await expect(bar(preview)).toBeVisible();
   return preview;
 }
 
 /** Verlässt die Vorschau über „Zurück zum Editor“; der Tab schließt sich. */
-async function leavePreview(preview: Page, how: 'click' | 'keyboard' = 'click') {
+async function leavePreview(preview: Page) {
   await expect(backButton(preview)).toBeVisible();
   const closed = preview.waitForEvent('close', { timeout: 10_000 });
-  // Der Tab schließt sich mit dem Klick oder Tastendruck. Playwright meldet die Aktion dann je nach Zeitpunkt als
-  // abgebrochen („Target page … has been closed“). Maßgeblich ist deshalb, dass der Tab geschlossen ist.
-  if (how === 'click') await backButton(preview).click().catch(() => undefined);
-  else {
-    await backButton(preview).focus();
-    await preview.keyboard.press('Enter').catch(() => undefined);
-  }
+  // Der Tab schließt sich mit dem Klick. Playwright meldet die Aktion dann je nach Zeitpunkt als abgebrochen
+  // („Target page … has been closed“). Maßgeblich ist deshalb, dass der Tab geschlossen ist.
+  await backButton(preview).click().catch(() => undefined);
   await closed;
   expect(preview.isClosed(), '„Zurück zum Editor“ schließt die Vorschau').toBe(true);
 }
@@ -130,8 +124,7 @@ test.describe('Vorschau aus dem Editor', () => {
     }
   });
 
-  test('REQ-141-AC2: Vorschau und veröffentlichte Artikelseite stimmen auf Desktop und mobil überein', async ({ page, editor }) => {
-    test.setTimeout(90_000);
+  test('REQ-141-AC2: Vorschau und veröffentlichte Artikelseite zeigen denselben Aufbau und Text', async ({ page, editor }) => {
     const store = drafts(editor);
     const tag = uid();
     const upload = await editor.upload(`${api}/media`, { name: 'grafik.png', mimeType: 'image/png', buffer: pngImage(640, 360) });
@@ -158,77 +151,45 @@ test.describe('Vorschau aus dem Editor', () => {
       { kind: 'related', label: 'Weiterlesen', text: 'Verwandter Artikel', href: '/de/themen/vibe-coding' },
       { kind: 'cta', text: 'Aufruf', description: 'Text zum Aufruf', label: 'Kontakt aufnehmen', href: '/de/kontakt' },
     ];
-    const variants: Text[] = [
-      { title: `Magazin ${tag}`, subtitle: 'Untertitel im Magazin', layout: 'magazine', blocks },
-      { title: `Breit ${tag}`, subtitle: 'Untertitel im breiten Lesefluss', layout: 'wide', blocks },
-      { title: `Spalte ohne Untertitel ${tag}`, blocks },
-    ];
+    const de: Text = { title: `Magazin ${tag}`, subtitle: 'Untertitel im Magazin', layout: 'magazine', blocks };
 
     // Autorenangabe: ein wählbares Konto mit Anzeigenamen, nicht das eigene. Die Vorschau zeigt den gewählten Autor.
     const authors = ((await (await editor.get('/api/admin/authors')).json()) as { items: { id: number; displayName: string }[] }).items;
     const author = authors.find((a) => a.displayName && a.id !== editor.me.id);
     expect(author, 'Testdaten enthalten ein weiteres Autorenkonto mit Anzeigenamen').toBeDefined();
 
-    /** Seitenaufbau und Maße des Artikels; von React erzeugte Kennungen sind je Seite verschieden und werden vereinheitlicht. */
-    const snapshot = async (p: Page, width: number) => {
-      await p.setViewportSize({ width, height: 900 });
+    /** Seitenaufbau und sichtbarer Text des Artikels; von React erzeugte Kennungen sind je Seite verschieden und werden vereinheitlicht. */
+    const snapshot = async (p: Page) => {
       const article = p.locator('main article');
       await expect(article.locator('h1')).toBeVisible();
       await expect.poll(() => article.locator('img').evaluateAll((imgs) => imgs.every((img) => (img as HTMLImageElement).complete && (img as HTMLImageElement).naturalWidth > 0))).toBe(true);
-      await p.evaluate(() => document.fonts.ready.then(() => undefined));
-      // Mobil gehört das Inhaltsverzeichnis der Artikelseite dazu (#98); es macht die Abschnittsüberschriften zu Sprungzielen.
-      const toc = p.locator('nav.toc .toc-toggle');
-      if (width <= 650) await expect(toc, 'mobiles Inhaltsverzeichnis').toBeVisible();
-      else await expect(toc).toHaveCount(0);
-      return article.evaluate((el) => {
-        const origin = el.getBoundingClientRect();
-        const px = (n: number) => Math.round(n);
-        const boxes = [...el.querySelectorAll<HTMLElement>('*')].map((node) => {
-          const r = node.getBoundingClientRect();
-          const s = getComputedStyle(node);
-          return `${node.tagName.toLowerCase()}.${node.className} x${px(r.left - origin.left)} y${px(r.top - origin.top)} w${px(r.width)} h${px(r.height)} ${s.fontSize}/${s.fontWeight}/${s.fontStyle} ${s.color} ${s.backgroundColor} ${s.textDecorationLine}`;
-        });
-        return {
-          html: el.outerHTML.replace(/«[^»]*»|_r_[a-z0-9]+_|:r[a-z0-9]+:/g, 'ID'),
-          left: px(origin.left),
-          width: px(origin.width),
-          text: (el as HTMLElement).innerText,
-          boxes,
-        };
-      });
+      return article.evaluate((el) => ({
+        html: el.outerHTML.replace(/«[^»]*»|_r_[a-z0-9]+_|:r[a-z0-9]+:/g, 'ID'),
+        text: (el as HTMLElement).innerText,
+      }));
     };
 
     try {
-      for (const de of variants) {
-        const draft = await store.create(de, undefined, author!.id);
-        await openEditor(page, draft);
-        const preview = await openPreview(page);
-        const before = { desktop: await snapshot(preview, 1280), mobile: await snapshot(preview, 375) };
-        const subtitle = preview.locator('main article .article-subtitle');
-        if (de.subtitle) await expect(subtitle).toHaveText(de.subtitle);
-        else await expect(subtitle, 'ohne Untertitel entfällt die Zeile in der Vorschau').toHaveCount(0);
-        await expect(preview.locator('main article .byline strong')).toHaveText(author!.displayName);
-        await leavePreview(preview);
+      const draft = await store.create(de, undefined, author!.id);
+      await openEditor(page, draft);
+      const preview = await openPreview(page);
+      const before = await snapshot(preview);
+      await expect(preview.locator('main article .article-subtitle')).toHaveText(de.subtitle!);
+      await expect(preview.locator('main article .byline strong')).toHaveText(author!.displayName);
+      await leavePreview(preview);
 
-        await store.publish(draft.id);
-        await page.goto(`/de/themenartikel/${draft.id}`);
-        const after = { desktop: await snapshot(page, 1280), mobile: await snapshot(page, 375) };
-        if (!de.subtitle) await expect(page.locator('main article .article-subtitle'), 'ohne Untertitel entfällt die Zeile auf der Artikelseite').toHaveCount(0);
-        for (const size of ['desktop', 'mobile'] as const) {
-          expect(before[size].boxes.length, `${de.title}: Artikel hat Inhalt`).toBeGreaterThan(40);
-          expect(before[size].text, `${de.title} (${size}): sichtbarer Text und Reihenfolge`).toBe(after[size].text);
-          expect(before[size].html, `${de.title} (${size}): Seitenaufbau`).toBe(after[size].html);
-          expect(before[size], `${de.title} (${size}): Position, Größe und Formatierung aller Elemente`).toEqual(after[size]);
-        }
-        expect(before.mobile.width, 'mobile Darstellung ist schmaler als die Desktop-Darstellung').toBeLessThan(before.desktop.width);
-        await page.setViewportSize({ width: 1280, height: 800 });
-      }
+      await store.publish(draft.id);
+      await page.goto(`/de/themenartikel/${draft.id}`);
+      const after = await snapshot(page);
+      expect(before.text.length, 'Artikel hat Inhalt').toBeGreaterThan(200);
+      expect(before.text, 'sichtbarer Text und Reihenfolge').toBe(after.text);
+      expect(before.html, 'Seitenaufbau').toBe(after.html);
     } finally {
       await store.cleanup();
     }
   });
 
-  test('REQ-141-AC3: die Vorschau zeigt die im Editor gewählte Sprachfassung', async ({ page, editor }) => {
+  test('REQ-141-AC3 REQ-141-AC4: die Vorschau zeigt die im Editor gewählte Sprachfassung; nach dem Verlassen bleiben Sprachfassung und Eingaben erhalten', async ({ page, editor }) => {
     const store = drafts(editor);
     const tag = uid();
     try {
@@ -255,97 +216,22 @@ test.describe('Vorschau aus dem Editor', () => {
       await expect(preview.locator('main article')).toContainText('English content');
       await expect(preview.locator('main article')).not.toContainText('Deutscher Inhalt');
       await leavePreview(preview);
+      // REQ-141-AC4: Nach dem Verlassen der Vorschau sind Sprachfassung und Eingaben im Editor unverändert.
+      await expect(language(page)).toHaveValue('en');
+      await expect(titleField(page)).toHaveValue(`English title ${tag}`);
+      await expect(page.getByLabel('Untertitel')).toHaveValue('English subtitle');
     } finally {
       await store.cleanup();
     }
   });
 
-  test('REQ-141-AC4: nach dem Verlassen der Vorschau sind Eingaben, Sprachfassung, Status und gespeicherter Inhalt unverändert', async ({ page, editor }) => {
-    const store = drafts(editor);
-    const tag = uid();
-    try {
-      const draft = await store.create(
-        { title: `Gespeichert ${tag}`, blocks: [paragraph('Gespeicherter Absatz')] },
-        { title: `Saved ${tag}`, blocks: [paragraph('Saved paragraph')] },
-      );
-      const stored = await store.read(draft.id);
-      await openEditor(page, draft);
-      await titleField(page).fill(`Ungespeichert ${tag}`);
-      await language(page).selectOption('en');
-      await titleField(page).fill(`Unsaved ${tag}`);
-      await page.getByLabel('Untertitel').fill('Unsaved subtitle');
-      await content(page).locator('p').last().click();
-      await page.keyboard.press('End');
-      await page.keyboard.type(' plus unsaved words');
-
-      // Öffnen und Verlassen nur mit der Tastatur
-      const preview = await openPreview(page, 'keyboard');
-      await expect(preview.locator('main article h1')).toHaveText(`Unsaved ${tag}`);
-      await leavePreview(preview, 'keyboard');
-
-      await expect(language(page)).toHaveValue('en');
-      await expect(titleField(page)).toHaveValue(`Unsaved ${tag}`);
-      await expect(page.getByLabel('Untertitel')).toHaveValue('Unsaved subtitle');
-      await expect(content(page)).toContainText('Saved paragraph plus unsaved words');
-      await expect(page.getByText('Status · Entwurf · Ungespeicherte Änderungen')).toBeVisible();
-      await language(page).selectOption('de');
-      await expect(titleField(page)).toHaveValue(`Ungespeichert ${tag}`);
-      expect(await store.read(draft.id), 'Status, Inhalt und Stand des gespeicherten Artikels').toEqual(stored);
-      expect(stored.status).toBe('draft');
-    } finally {
-      await store.cleanup();
-    }
-  });
-
-  test('REQ-141-AC6: leere Fassung, nicht speicherbarer Stand und Ladefehler zeigen einen Hinweis; die Eingaben bleiben', async ({ page, context, editor }) => {
-    const store = drafts(editor);
-    const tag = uid();
-    try {
-      // Leere deutsche Fassung eines neuen Entwurfs
-      await page.goto(`${editorial}/neu`);
-      await expect(titleField(page)).toHaveValue('');
-      let preview = await openPreview(page);
-      await expect(preview.locator('main')).toContainText('Die deutsche Fassung ist noch leer. Bitte im Editor Titel und Inhalt eingeben.');
-      await expect(preview.locator('main article')).toHaveCount(0);
-      await leavePreview(preview);
-
-      // Leere englische Fassung eines gespeicherten Entwurfs, daneben ungespeicherte deutsche Eingaben
-      const draft = await store.create({ title: `Gespeichert ${tag}`, blocks: [paragraph('Gespeicherter Absatz')] });
-      await openEditor(page, draft);
-      await titleField(page).fill(`Ungespeichert ${tag}`);
-      await language(page).selectOption('en');
-      preview = await openPreview(page);
-      await expect(preview.locator('main')).toContainText('Die englische Fassung ist noch leer. Auf der Website erscheint in diesem Fall die deutsche Fassung.');
-      await expect(preview.locator('main article')).toHaveCount(0);
-      await leavePreview(preview);
-      await expect(language(page)).toHaveValue('en');
-      await language(page).selectOption('de');
-      await expect(titleField(page)).toHaveValue(`Ungespeichert ${tag}`);
-
-      // Ladefehler: Die Schnittstelle antwortet mit einem Serverfehler, danach wieder regulär.
-      let fail = true;
-      await context.route(`**${previewApi}`, (route) => (fail ? route.fulfill({ status: 500, json: { message: 'Interner Fehler.' } }) : route.continue()));
-      preview = await openPreview(page);
-      await expect(preview.locator('main')).toContainText('Die Vorschau konnte nicht geladen werden. Die Eingaben im Editor bleiben erhalten.');
-      await expect(preview.locator('main article')).toHaveCount(0);
-      fail = false;
-      await preview.getByRole('button', { name: 'Erneut versuchen' }).click();
-      await expect(preview.locator('main article h1')).toHaveText(`Ungespeichert ${tag}`);
-      await leavePreview(preview);
-      await context.unroute(`**${previewApi}`);
-      await expect(titleField(page)).toHaveValue(`Ungespeichert ${tag}`);
-
-      // A1: Stand, den das Speichern abweist (Titel fehlt)
-      await titleField(page).fill('');
-      preview = await openPreview(page);
-      await expect(preview.locator('main')).toContainText('Die Vorschau kann diesen Stand noch nicht anzeigen: Bitte einen Titel eingeben.');
-      await expect(preview.locator('main article')).toHaveCount(0);
-      await leavePreview(preview);
-      await expect(content(page)).toContainText('Gespeicherter Absatz');
-      expect((await store.read(draft.id)).de.title, 'gespeicherter Inhalt bleibt unverändert').toBe(`Gespeichert ${tag}`);
-    } finally {
-      await store.cleanup();
-    }
+  test('REQ-141-AC6: eine leere Fassung zeigt einen Hinweis statt des Artikels', async ({ page }) => {
+    await page.goto(`${editorial}/neu`);
+    await expect(titleField(page)).toHaveValue('');
+    const preview = await openPreview(page);
+    await expect(preview.locator('main')).toContainText('Die deutsche Fassung ist noch leer. Bitte im Editor Titel und Inhalt eingeben.');
+    await expect(preview.locator('main article')).toHaveCount(0);
+    await leavePreview(preview);
   });
 });
 

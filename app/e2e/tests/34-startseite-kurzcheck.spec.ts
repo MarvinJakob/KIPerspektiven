@@ -62,18 +62,18 @@ async function answer(page: Page, value: Answer, step: number, lang: 'de' | 'en'
   else await expect(check(page).getByRole('heading', { name: /von 8 Leitfragen mit Ja|of 8 guiding questions/ })).toBeVisible();
 }
 
-// Die Sprungziele der beiden früheren Hero-Schaltflächen hat #131 ersetzt (131-startseite-readiness-schaltflaeche.spec.ts).
-test('REQ-34-AC1: Hero mit Leittext steht unter der Navigation', async ({ page }) => {
+test('REQ-34-AC1 REQ-131-AC4: Hero mit Leittext; die Schaltfläche öffnet die Seite „KI Readiness“', async ({ page }) => {
   await page.goto('/de');
-  const hero = page.locator('#hero-title');
-  await expect(hero).toHaveText('KI verstehen.Sinnvoll einsetzen.');
+  await expect(page.locator('#hero-title')).toHaveText('KI verstehen.Sinnvoll einsetzen.');
   await expect(page.getByText('Praxiswissen für den professionellen Einsatz von KI. Mit klarem Blick auf Nutzen, Grenzen und Verantwortung.')).toBeVisible();
-  const navBottom = await page.locator('header').evaluate((el) => el.getBoundingClientRect().bottom);
-  const heroTop = await hero.evaluate((el) => el.getBoundingClientRect().top);
-  expect(heroTop, 'Hero steht unter der Hauptnavigation').toBeGreaterThanOrEqual(navBottom);
+  const actions = page.locator('section[aria-labelledby="hero-title"]').locator('a, button');
+  await expect(actions, 'genau eine Schaltfläche im Einstieg').toHaveText([UI.de.check]);
+  await actions.click();
+  await expect(page).toHaveURL(/\/de\/themen\/ai-audit$/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('KI Readiness');
 });
 
-test('REQ-34-AC2: ohne redaktionelle Veröffentlichungen erscheinen zwei Themenzeilen mit Leitfrage und Artikelverweis', async ({ page }) => {
+test('REQ-34-AC2 REQ-132-AC1: ohne redaktionelle Veröffentlichungen erscheinen zwei Themenzeilen; Zeile und Pfeil öffnen den Artikel', async ({ page }) => {
   await page.route('**/api/articles?*', route => route.fulfill({ json: { items: [] } }));
   await page.goto('/de');
   const rows = topicList(page).getByRole('listitem');
@@ -87,9 +87,15 @@ test('REQ-34-AC2: ohne redaktionelle Veröffentlichungen erscheinen zwei Themenz
   }
 
   for (const [i, t] of TOPICS.entries()) {
-    // Klick auf eine Stelle der Zeile außerhalb des Linktextes (linke obere Ecke, Bereich der Nummer)
+    // Klick außerhalb des Linktextes: einmal auf den Pfeil am rechten Rand, einmal auf den Bereich der Nummer.
+    // Der Pfeil ist Dekoration unter der Linkfläche der Zeile; der Klick per Koordinate trifft wie beim Besucher den Link.
     await page.goto('/de');
-    await rows.nth(i).click({ position: { x: 12, y: 12 } });
+    if (i === 0) {
+      const arrow = rows.nth(i).locator('.home-topic-go');
+      await arrow.scrollIntoViewIfNeeded();
+      const box = (await arrow.boundingBox())!;
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    } else await rows.nth(i).click({ position: { x: 12, y: 12 } });
     await expect(page).toHaveURL(new RegExp(`/de/${t.path}$`));
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await expect(page.getByRole('heading', { name: /Seite nicht gefunden/ })).toHaveCount(0);

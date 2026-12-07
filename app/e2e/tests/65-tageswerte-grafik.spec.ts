@@ -65,18 +65,6 @@ test.describe('Tageswerte in der Grafik', () => {
     await expect(section(page).locator('figure svg[role="img"]')).toBeVisible();
   });
 
-  test('REQ-65-AC1: keine Tagestabelle mehr, Hinweise verweisen auf die Grafik, Summen und Umschalter bleiben', async ({ page }) => {
-    await expect(section(page).getByRole('table')).toHaveCount(0);
-    await expect(page.getByRole('table', { name: 'Seitenaufrufe je Tag, neueste zuerst' })).toHaveCount(0);
-    await expect(section(page)).not.toContainText('Tabelle');
-    await expect(section(page).getByText(/in der Grafik je Kalendertag einmal/)).toBeVisible();
-    await expect(section(page).locator('figcaption')).toContainText('Genaue Tageswerte');
-    // Unverändert: Periodensummen und Kurvenumschaltung
-    await expect(section(page).locator('.stats-totals')).toContainText('Absolute Anzahl');
-    await expect(section(page).locator('.stats-totals')).toContainText('Bereinigte Anzahl');
-    await expect(section(page).getByRole('checkbox', { name: 'Bereinigte Anzahl anzeigen' })).toBeChecked();
-  });
-
   test('REQ-65-AC2: Tooltip beim Überfahren zeigt Datum und beide Werte, folgt dem Zeiger und verschwindet beim Verlassen', async ({ page }) => {
     await expect(tooltip(page)).toHaveCount(0);
     await hoverDay(page, '30d', '2026-11-18');

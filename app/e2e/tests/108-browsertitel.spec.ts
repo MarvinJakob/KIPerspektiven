@@ -8,15 +8,15 @@ import { expect, fullText, test, uid } from '../support/fixtures';
 // app/backend/internal/web/meta_test.go.
 const SITE = 'KI Perspektiven';
 
-/** Seitenname je Adresse und Sprache; `''` steht für die Startseite ohne Seitennamen. */
-const PAGES: { path: string; ac: string; de: string; en: string }[] = [
-  { path: '', ac: 'REQ-108-AC2', de: '', en: '' },
-  { path: '/blog', ac: 'REQ-108-AC1', de: 'News', en: 'News' },
-  { path: '/kontakt', ac: 'REQ-108-AC1', de: 'Kontakt', en: 'Contact' },
-  { path: '/profil', ac: 'REQ-108-AC1', de: 'Profil', en: 'Profile' },
-  { path: '/themen/ai-audit', ac: 'REQ-108-AC1', de: 'KI Readiness', en: 'AI Readiness' },
-  { path: '/impressum', ac: 'REQ-108-AC1', de: 'Impressum', en: 'Legal notice' },
-  { path: '/datenschutz', ac: 'REQ-108-AC1', de: 'Datenschutz', en: 'Privacy' },
+/** Seitenname je Adresse; `''` steht für die Startseite ohne Seitennamen. Englische Namen: lib/page.test.tsx. */
+const PAGES: { path: string; ac: string; name: string }[] = [
+  { path: '', ac: 'REQ-108-AC2', name: '' },
+  { path: '/blog', ac: 'REQ-108-AC1', name: 'News' },
+  { path: '/kontakt', ac: 'REQ-108-AC1', name: 'Kontakt' },
+  { path: '/profil', ac: 'REQ-108-AC1', name: 'Profil' },
+  { path: '/themen/ai-audit', ac: 'REQ-108-AC1', name: 'KI Readiness' },
+  { path: '/impressum', ac: 'REQ-108-AC1', name: 'Impressum' },
+  { path: '/datenschutz', ac: 'REQ-108-AC1', name: 'Datenschutz' },
 ];
 
 const tab = (name: string) => (name ? `${SITE} ${name}` : SITE);
@@ -30,18 +30,16 @@ async function htmlTitle(page: Page, url: string, status = 200) {
   return titles[0];
 }
 
-for (const lang of ['de', 'en'] as const) {
-  test(`REQ-108-AC1 REQ-108-AC2 REQ-108-AC3: Direktaufruf zeigt „KI Perspektiven <Seitenname>“ in HTML und Tab (${lang})`, async ({ page }) => {
-    for (const p of PAGES) {
-      const url = `/${lang}${p.path}`;
-      const soll = tab(p[lang]);
-      expect(await htmlTitle(page, url), `${p.ac}, REQ-108-AC3: <title> im HTML von ${url}`).toBe(soll);
-      await page.goto(url);
-      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-      await expect(page, `${p.ac}: Tab-Titel von ${url} nach dem Laden`).toHaveTitle(soll);
-    }
-  });
-}
+test('REQ-108-AC1 REQ-108-AC2 REQ-108-AC3: Direktaufruf zeigt „KI Perspektiven <Seitenname>“ in HTML und Tab', async ({ page }) => {
+  for (const p of PAGES) {
+    const url = `/de${p.path}`;
+    const soll = tab(p.name);
+    expect(await htmlTitle(page, url), `${p.ac}, REQ-108-AC3: <title> im HTML von ${url}`).toBe(soll);
+    await page.goto(url);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(page, `${p.ac}: Tab-Titel von ${url} nach dem Laden`).toHaveTitle(soll);
+  }
+});
 
 test('REQ-108-AC1 REQ-108-AC3: Beitrag und Themenseite zeigen ihren Inhaltstitel, im HTML wie im Tab', async ({ page, posts }) => {
   const tag = uid();

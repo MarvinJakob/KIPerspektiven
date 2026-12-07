@@ -12,55 +12,49 @@ interface Consultation {
 const requests = async (s: Session) => ((await (await s.get('/api/admin/consultation-requests')).json()) as { items: Consultation[] }).items;
 const address = () => `beratung.${uid()}@example.org`;
 
-test('REQ-27-AC1 REQ-27-AC2: freiwillige Anfrage mit nur einer E-Mail-Adresse; gespeichert werden Adresse, Sprache und Zeitpunkt', async ({ page, admin }) => {
+test('REQ-27-AC1 REQ-27-AC2 REQ-27-AC3: freiwillige Anfrage mit nur einer E-Mail-Adresse; leere oder ungültige Adresse zeigt einen Feldfehler und speichert nichts; gespeichert werden Adresse, Sprache und Zeitpunkt', async ({ page, request, admin }) => {
   await completeAssessment(page, 'de');
   const offer = page.locator('section.consult');
   await expect(offer.getByRole('heading', { name: 'Kostenloses Beratungsgespräch anfragen' })).toBeVisible();
   await expect(offer.getByRole('textbox')).toHaveCount(1);
-  await expect(offer.getByLabel('E-Mail-Adresse')).toBeVisible();
   // Die Auswertung ist ohne Anfrage vollständig nutzbar
   await expect(page.locator('table.result-table tbody tr')).toHaveCount(8);
 
+  const field = offer.getByLabel('E-Mail-Adresse');
+  const submit = offer.getByRole('button', { name: 'Anfrage senden' });
+  const sent: Request[] = [];
+  page.on('request', (r) => r.url().endsWith('/api/consultation-requests') && sent.push(r));
+
+  // AC3: leere und ungültige Adresse bleiben im Formular und erreichen das Backend nicht; das Backend lehnt sie ebenfalls ab
+  await submit.click();
+  await expect(field).toBeFocused();
+  await expect(field).toHaveAttribute('aria-invalid', 'true');
+  await expect(field).toHaveAccessibleDescription(/^Bitte gib deine E-Mail-Adresse ein\./);
+  await field.fill('kein-at.example.org');
+  await submit.click();
+  await expect(field).toBeFocused();
+  await expect(field).toHaveAccessibleDescription(/^Bitte gib eine gültige E-Mail-Adresse ein/);
+  expect(sent, 'ungültige Eingaben werden nicht gesendet').toHaveLength(0);
+  const bad = `kaputt.${uid()}@`;
+  expect((await request.post('/api/consultation-requests', { data: { email: bad, lang: 'de' } })).status()).toBe(422);
+  expect((await request.post('/api/consultation-requests', { data: { email: '', lang: 'de' } })).status()).toBe(422);
+  expect((await requests(admin)).some((r) => r.email.startsWith(bad))).toBe(false);
+
+  // AC1, AC2: gültige Adresse
   const email = address();
-  let sent: Request | undefined;
-  page.on('request', (r) => r.url().endsWith('/api/consultation-requests') && (sent = r));
   const start = Date.now() - 2_000;
-  await offer.getByLabel('E-Mail-Adresse').fill(email.toUpperCase());
-  await offer.getByRole('button', { name: 'Anfrage senden' }).click();
+  await field.fill(email.toUpperCase());
+  await submit.click();
   await expect(page.getByRole('heading', { name: 'Vielen Dank für deine Anfrage' })).toBeFocused();
   await expect(offer).toContainText(email.toUpperCase());
 
-  expect(sent!.postDataJSON()).toEqual({ email: email.toUpperCase(), lang: 'de' });
+  expect(sent.map((r) => r.postDataJSON())).toEqual([{ email: email.toUpperCase(), lang: 'de' }]);
   const stored = (await requests(admin)).find((r) => r.email === email);
   expect(stored).toBeDefined();
   expect(Object.keys(stored!).sort()).toEqual(['email', 'id', 'lang', 'requestedAt']);
   expect(stored!.lang).toBe('de');
   expect(Date.parse(stored!.requestedAt)).toBeGreaterThanOrEqual(start);
   await admin.send('DELETE', `/api/admin/consultation-requests/${stored!.id}`);
-});
-
-test('REQ-27-AC3: leere oder ungültige Adresse zeigt einen Feldfehler mit Fokus und speichert nichts', async ({ page, request, admin }) => {
-  await completeAssessment(page, 'de');
-  const field = page.locator('section.consult').getByLabel('E-Mail-Adresse');
-  const submit = page.getByRole('button', { name: 'Anfrage senden' });
-  let posted = 0;
-  page.on('request', (r) => r.url().endsWith('/api/consultation-requests') && posted++);
-
-  await submit.click();
-  await expect(field).toBeFocused();
-  await expect(field).toHaveAttribute('aria-invalid', 'true');
-  await expect(field).toHaveAccessibleDescription(/^Bitte gib deine E-Mail-Adresse ein\./);
-
-  await field.fill('kein-at.example.org');
-  await submit.click();
-  await expect(field).toBeFocused();
-  await expect(field).toHaveAccessibleDescription(/^Bitte gib eine gültige E-Mail-Adresse ein/);
-  expect(posted).toBe(0);
-
-  const bad = `kaputt.${uid()}@`;
-  expect((await request.post('/api/consultation-requests', { data: { email: bad, lang: 'de' } })).status()).toBe(422);
-  expect((await request.post('/api/consultation-requests', { data: { email: '', lang: 'de' } })).status()).toBe(422);
-  expect((await requests(admin)).some((r) => r.email.startsWith(bad))).toBe(false);
 });
 
 test('REQ-27-AC5: Anfragen nur mit Sitzung, neueste zuerst', async ({ request, marketing, admin }) => {

@@ -3,28 +3,20 @@ import { expect, fullText, test, uid } from '../support/fixtures';
 
 // Anforderung #76: Öffentlichen Blog in „News“ umbenennen.
 // Sollwerte aus Ticket #76; Unit-Tests: app/frontend/src/i18n/news.test.tsx, app/backend/internal/web/meta_test.go.
-const SOLL = {
-  de: { nav: 'Hauptnavigation', back: 'Zurück zu News' },
-  en: { nav: 'Main navigation', back: 'Back to News' },
-} as const;
+const BACK = { de: 'Zurück zu News', en: 'Back to News' } as const;
 // Die Form des Tab-Titels legt seit Anforderung #108 REQ-108-AC1 fest; der Seitenname bleibt „News“.
 const TITLE = 'KI Perspektiven News';
 
-for (const lang of ['de', 'en'] as const) {
-  const s = SOLL[lang];
-
-  test(`REQ-76-AC1 REQ-76-AC3: Desktop-Navigation „News“ öffnet die Übersicht mit Überschrift und Titel „News“ (${lang})`, async ({ page }) => {
-    await page.goto(`/${lang}/kontakt`);
-    const link = page.getByRole('navigation', { name: s.nav }).getByRole('link', { name: 'News', exact: true });
-    await expect(link).toBeVisible();
-    await expect(link).toHaveText('News');
-    await link.click();
-    await expect(page).toHaveURL(new RegExp(`/${lang}/blog$`));
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('News');
-    await expect(page).toHaveTitle(TITLE);
-    await expect(link).toHaveAttribute('aria-current', 'page');
-  });
-}
+test('REQ-76-AC1 REQ-76-AC3: Desktop-Navigation „News“ öffnet die Übersicht mit Überschrift und Titel „News“', async ({ page }) => {
+  await page.goto('/de/kontakt');
+  const link = page.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('link', { name: 'News', exact: true });
+  await expect(link).toHaveText('News');
+  await link.click();
+  await expect(page).toHaveURL(/\/de\/blog$/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('News');
+  await expect(page).toHaveTitle(TITLE);
+  await expect(link).toHaveAttribute('aria-current', 'page');
+});
 
 test('REQ-76-AC2 REQ-76-AC4: bestehende Beitragsadressen bleiben erreichbar, Rücklink heißt „Zurück zu News“ bzw. „Back to News“', async ({ page, request, posts }) => {
   const tag = uid();
@@ -41,8 +33,8 @@ test('REQ-76-AC2 REQ-76-AC4: bestehende Beitragsadressen bleiben erreichbar, Rü
     await page.goto(`/${lang}/blog/${post.slug}`);
     await expect(page).toHaveURL(new RegExp(`/${lang}/blog/${post.slug}$`));
     await expect(page.getByRole('heading', { level: 1 })).toContainText(tag);
-    const back = page.getByRole('link', { name: SOLL[lang].back });
-    await expect(back).toHaveText(SOLL[lang].back);
+    const back = page.getByRole('link', { name: BACK[lang] });
+    await expect(back).toHaveText(BACK[lang]);
     await back.click();
     await expect(page).toHaveURL(new RegExp(`/${lang}/blog$`));
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('News');

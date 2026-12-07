@@ -1,6 +1,6 @@
 import { randomBytes, randomInt } from 'node:crypto';
 import { deflateSync } from 'node:zlib';
-import { test as base, expect, type APIRequestContext, type APIResponse, type Page } from '@playwright/test';
+import { test as base, expect, type APIRequest, type APIRequestContext, type APIResponse, type Page } from '@playwright/test';
 
 /** Gespeicherte Sitzungen der Testkonten aus der Entwicklungs-Migration (auth.setup.ts). */
 export const AUTH = { editor: '.auth/editor.json', admin: '.auth/admin.json', marketing: '.auth/marketing.json' } as const;
@@ -103,21 +103,9 @@ export const test = base.extend<Fixtures>({
     for (const c of opened) await c.dispose();
   },
 
-  editor: async ({ playwright, baseURL, ip }, use) => {
-    const s = await openSession(playwright.request.newContext.bind(playwright.request), baseURL!, ip, AUTH.editor);
-    await use(s);
-    await s.ctx.dispose();
-  },
-  admin: async ({ playwright, baseURL, ip }, use) => {
-    const s = await openSession(playwright.request.newContext.bind(playwright.request), baseURL!, ip, AUTH.admin);
-    await use(s);
-    await s.ctx.dispose();
-  },
-  marketing: async ({ playwright, baseURL, ip }, use) => {
-    const s = await openSession(playwright.request.newContext.bind(playwright.request), baseURL!, ip, AUTH.marketing);
-    await use(s);
-    await s.ctx.dispose();
-  },
+  editor: sessionOf('editor'),
+  admin: sessionOf('admin'),
+  marketing: sessionOf('marketing'),
 
   posts: async ({ editor }, use) => {
     const created: number[] = [];
@@ -141,16 +129,18 @@ export const test = base.extend<Fixtures>({
 
 export { expect };
 
-async function openSession(
-  newContext: (o: object) => Promise<APIRequestContext>,
-  baseURL: string,
-  ip: string,
-  storageState: string,
-): Promise<Session> {
-  const ctx = await newContext({ baseURL, storageState, extraHTTPHeaders: { 'X-Forwarded-For': ip } });
-  const res = await ctx.get('/api/auth/me');
-  expect(res.status(), 'gespeicherte Sitzung aus auth.setup.ts ist gültig').toBe(200);
-  return new Session(ctx, (await res.json()) as Me);
+/** Fixture: API-Sitzung des Testkontos einer Rolle aus der in auth.setup.ts gespeicherten Anmeldung. */
+function sessionOf(role: Role) {
+  return async (
+    { playwright, baseURL, ip }: { playwright: { request: APIRequest }; baseURL: string | undefined; ip: string },
+    use: (session: Session) => Promise<void>,
+  ) => {
+    const ctx = await playwright.request.newContext({ baseURL, storageState: AUTH[role], extraHTTPHeaders: { 'X-Forwarded-For': ip } });
+    const res = await ctx.get('/api/auth/me');
+    expect(res.status(), 'gespeicherte Sitzung aus auth.setup.ts ist gültig').toBe(200);
+    await use(new Session(ctx, (await res.json()) as Me));
+    await ctx.dispose();
+  };
 }
 
 /** Anmeldung; `503` (Argon2-Prüfung ausgelastet, Ticket #138) zählt nicht als Fehlversuch und wird wiederholt. */
@@ -210,21 +200,11 @@ export async function expectNoHorizontalScroll(page: Page) {
   expect(overflow, `Seite ist breiter als das Fenster: ${culprits.join(', ')}`).toBeLessThanOrEqual(0);
 }
 
-/** Fokus per Tastatur auf ein Element setzen und prüfen, dass er sichtbar markiert ist. */
-export async function expectVisibleKeyboardFocus(page: Page, selectorOrLocator: ReturnType<Page['locator']>) {
-  const el = selectorOrLocator;
-  await el.focus();
-  const style = await el.evaluate((node) => {
-    const s = getComputedStyle(node);
-    return { focusVisible: node.matches(':focus-visible'), outline: s.outlineStyle, width: s.outlineWidth, shadow: s.boxShadow };
-  });
-  expect(style.focusVisible, 'Element ist per Tastatur fokussiert').toBe(true);
-  const marked = (style.outline !== 'none' && style.width !== '0px') || style.shadow !== 'none';
-  expect(marked, `Fokus ist sichtbar markiert (${JSON.stringify(style)})`).toBe(true);
-}
-
-/** Alle Dimensionen der Selbsteinschätzung über die Oberfläche bewerten und die Auswertung öffnen. */
-export async function completeAssessment(page: Page, lang: 'de' | 'en', levels?: number[]) {
+/**
+ * Alle Dimensionen der Selbsteinschätzung über die Oberfläche bewerten und die Auswertung öffnen.
+ * Ohne `levels` erhält jede Dimension Stufe 2. Mit `consent` wird im letzten Schritt in die anonyme Speicherung eingewilligt.
+ */
+export async function completeAssessment(page: Page, lang: 'de' | 'en', levels?: number[], { consent = false } = {}) {
   const res = await page.request.get(`/api/audit?lang=${lang}`);
   const audit = (await res.json()) as { dimensions: { slug: string }[] };
   await page.goto(`/${lang}/themen/ai-audit/${audit.dimensions[0].slug}`);
@@ -232,6 +212,7 @@ export async function completeAssessment(page: Page, lang: 'de' | 'en', levels?:
     const level = levels?.[i] ?? 2;
     await page.locator(`#reifegrad-${d.slug}-${level}`).check();
     const last = i === audit.dimensions.length - 1;
+    if (last && consent) await page.getByLabel(lang === 'de' ? 'Ergebnis anonym für die Statistik speichern' : 'Store my result anonymously for statistics').check();
     const label = last ? (lang === 'de' ? 'Auswertung anzeigen' : 'Show results') : lang === 'de' ? 'Weiter' : 'Next';
     await page.getByRole('button', { name: label }).click();
     if (!last) await expect(page).toHaveURL(new RegExp(`/${audit.dimensions[i + 1].slug}$`));
