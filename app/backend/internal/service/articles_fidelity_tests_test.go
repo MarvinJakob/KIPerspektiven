@@ -395,8 +395,9 @@ func TestREQ147AC1EntwurfEntstehtNebenBereitsUeberfuehrtenArtikeln(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n, _ := res.RowsAffected(); n != 1 {
-		t.Fatalf("erwartet genau einen Merker für „%s“, gefunden %d", fidelityTitle, n)
+	// Zwei Merker: die Anlage des Entwurfs und die einmalige Umstellung seiner Grafiken (#155).
+	if n, _ := res.RowsAffected(); n != 2 {
+		t.Fatalf("erwartet zwei Merker für „%s“, gefunden %d", fidelityTitle, n)
 	}
 	importedFidelity(t, e)
 	list, err := e.Articles(ctx)

@@ -341,6 +341,13 @@ INSERT INTO articles (status, author_id, de, en, updated, topic_slug) VALUES (?,
 -- name: UpdateArticle :exec
 UPDATE articles SET status = ?, author_id = ?, de = ?, en = ?, updated = ? WHERE id = ?;
 
+-- Ticket #155: Fassungen aller Artikel fuer die einmalige Umstellung der Grafikgroesse.
+-- name: ListArticleTexts :many
+SELECT id, de, en FROM articles ORDER BY id;
+
+-- name: UpdateArticleTexts :exec
+UPDATE articles SET de = ?, en = ? WHERE id = ?;
+
 -- name: DeleteArticle :execrows
 DELETE FROM articles WHERE id = ?;
 

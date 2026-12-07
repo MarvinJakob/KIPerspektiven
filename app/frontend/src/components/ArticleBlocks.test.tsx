@@ -38,7 +38,7 @@ it.each<ArticleLayout>(['column', 'wide', 'magazine'])('REQ-155-AC1/AC4: nur die
   const small = doc.querySelector('img[alt="Klein"]')?.closest('figure');
   const full = doc.querySelector('img[alt="Voll"]')?.closest('figure');
   expect(small?.getAttribute('data-size')).toBe('small');
-  expect(small?.getAttribute('style')?.replace(/s/g, '')).toBe('--figure-ratio:1600/1200');
+  expect(small?.getAttribute('style')?.replace(/\s/g, '')).toBe('--figure-ratio:1600/1200');
   expect(full?.hasAttribute('data-size')).toBe(false);
   expect(full?.hasAttribute('style')).toBe(false);
   expect(doc.querySelectorAll('[data-size]')).toHaveLength(1);

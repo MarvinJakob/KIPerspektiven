@@ -93,6 +93,8 @@ type Querier interface {
 	ListAllUserRoles(ctx context.Context) ([]UserRole, error)
 	// Oeffentlich ohne Artikel mit Themenadresse: Sie sind ueber ihr Thema erreichbar (REQ-136-AC4).
 	ListArticleSummaries(ctx context.Context, arg ListArticleSummariesParams) ([]ListArticleSummariesRow, error)
+	// Ticket #155: Fassungen aller Artikel fuer die einmalige Umstellung der Grafikgroesse.
+	ListArticleTexts(ctx context.Context) ([]ListArticleTextsRow, error)
 	ListConsultationRequests(ctx context.Context) ([]ConsultationRequest, error)
 	// Kandidaten der fristgerechten Loeschung (Ticket #90). Die genaue Faelligkeit prueft der Dienst.
 	ListConsultationRequestsBefore(ctx context.Context, requestedAt string) ([]ListConsultationRequestsBeforeRow, error)
@@ -148,6 +150,7 @@ type Querier interface {
 	UnscheduleDuePost(ctx context.Context, arg UnscheduleDuePostParams) (int64, error)
 	UnschedulePost(ctx context.Context, arg UnschedulePostParams) (int64, error)
 	UpdateArticle(ctx context.Context, arg UpdateArticleParams) error
+	UpdateArticleTexts(ctx context.Context, arg UpdateArticleTextsParams) error
 	UpdatePost(ctx context.Context, arg UpdatePostParams) (int64, error)
 	UpdateReadinessResult(ctx context.Context, arg UpdateReadinessResultParams) error
 	// ---------------------------------------------------------------------------

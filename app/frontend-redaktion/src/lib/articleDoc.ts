@@ -144,7 +144,7 @@ function blockNode(block: Block): DocNode {
       return { type: 'infoBox', ...(content && { content }) };
     }
     case 'quote': return { type: 'quote', content: [rich('quote', block.text, block.spans), label('source', block.attribution)] };
-    case 'image': return { type: 'image', attrs: compact({ src: block.src, alt: block.alt, caption: block.caption, width: block.width, height: block.height, anchor: block.anchor }) };
+    case 'image': return { type: 'image', attrs: compact({ src: block.src, alt: block.alt, caption: block.caption, width: block.width, height: block.height, size: block.size, anchor: block.anchor }) };
     case 'ordered':
     case 'unordered': return { type: block.kind === 'ordered' ? 'orderedList' : 'bulletList', content: (block.items ?? []).map(entryNode) };
     case 'example': return { type: 'example', ...attrs({ anchor: block.anchor }), content: [label('label', block.label), rich('text', block.text, block.spans)] };
@@ -215,7 +215,7 @@ function readBlock(node: DocNode): Block | undefined {
       return value.trim() || attribution ? compact({ kind: 'quote' as const, text: value, attribution, spans }) : undefined;
     }
     case 'image':
-      return text(a.src) ? compact({ kind: 'image' as const, src: text(a.src), alt: text(a.alt), caption: text(a.caption), width: number(a.width), height: number(a.height), anchor: text(a.anchor) }) : undefined;
+      return text(a.src) ? compact({ kind: 'image' as const, src: text(a.src), alt: text(a.alt), caption: text(a.caption), width: number(a.width), height: number(a.height), size: a.size === 'small' ? ('small' as const) : undefined, anchor: text(a.anchor) }) : undefined;
     case 'bulletList':
     case 'orderedList': {
       const items = (node.content ?? []).map(readEntry).filter((item): item is Entry => Boolean(item));
