@@ -122,6 +122,9 @@ func validateBlocks(blocks []api.ArticleBlock, nested bool) error {
 		default:
 			return invalid("Unbekannter Artikelbaustein.")
 		}
+		if block.Size != "" && (block.Kind != "image" || !block.Size.Valid()) {
+			return invalid("Die Größe in Baustein %d ist unbekannt. Eine Grafik erscheint in voller Breite oder klein.", i+1)
+		}
 		if len(block.Spans) > 0 && !formatted {
 			return invalid("In Baustein %d ist keine Formatierung möglich.", i+1)
 		}
@@ -442,7 +445,85 @@ func (e *Editorial) ImportTopicArticles(ctx context.Context) error {
 			return fmt.Errorf("artikel %s anlegen: %w", article.key, err)
 		}
 	}
+	if err := e.shrinkFidelityGraphics(ctx); err != nil {
+		return fmt.Errorf("grafiken in fidelity tests umstellen: %w", err)
+	}
 	return nil
+}
+
+// fidelityGraphicsSmall ist der Merker der einmaligen Umstellung in article_imports (Spalte topic_slug).
+const fidelityGraphicsSmall = "fidelity-tests-grafiken-klein"
+
+// fidelityGraphicSrc erkennt die Grafiken aus #144 bis #146 an ihrer Adresse.
+var fidelityGraphicSrc = regexp.MustCompile(`^/artikelbild-(test-pyramid|fidelity-guardrails|fidelity-diamond)-(de|en)\.png$`)
+
+// shrinkFidelityGraphics stellt die Grafiken aus #144 bis #146 in bereits gespeicherten Artikeln einmalig auf die
+// Größe „Klein“ um (REQ-155-AC6). Der Entwurf „Fidelity Tests“ stand vor #155 mit Grafiken in voller Breite in der
+// Redaktion. Alle übrigen Inhalte, Status, Autor und Stand bleiben; eine spätere Entscheidung der Redaktion für
+// volle Breite gilt, weil die Umstellung nur einmal läuft.
+func (e *Editorial) shrinkFidelityGraphics(ctx context.Context) error {
+	tx, err := e.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	q := e.q.WithTx(tx)
+	if done, err := q.ArticleImported(ctx, fidelityGraphicsSmall); err != nil || done > 0 {
+		return err
+	}
+	articles, err := q.ListArticleTexts(ctx)
+	if err != nil {
+		return err
+	}
+	for _, article := range articles {
+		de, changedDe, err := shrinkGraphics(article.De)
+		if err != nil {
+			return fmt.Errorf("artikel %d (de): %w", article.ID, err)
+		}
+		en, changedEn := article.En, false
+		if en.Valid {
+			if en.String, changedEn, err = shrinkGraphics(en.String); err != nil {
+				return fmt.Errorf("artikel %d (en): %w", article.ID, err)
+			}
+		}
+		if !changedDe && !changedEn {
+			continue
+		}
+		if err := q.UpdateArticleTexts(ctx, store.UpdateArticleTextsParams{De: de, En: en, ID: article.ID}); err != nil {
+			return err
+		}
+	}
+	if err := q.MarkArticleImported(ctx, store.MarkArticleImportedParams{TopicSlug: fidelityGraphicsSmall, ImportedAt: formatTime(e.now())}); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// shrinkGraphics setzt in einer gespeicherten Fassung die Größe der Grafiken aus #144 bis #146 auf „Klein“.
+func shrinkGraphics(raw string) (string, bool, error) {
+	var text api.ArticleText
+	if err := json.Unmarshal([]byte(raw), &text); err != nil {
+		return "", false, err
+	}
+	if !shrinkBlocks(text.Blocks) {
+		return raw, false, nil
+	}
+	out, err := marshalArticleText(text)
+	return out, true, err
+}
+
+func shrinkBlocks(blocks []api.ArticleBlock) bool {
+	changed := false
+	for i := range blocks {
+		if blocks[i].Kind == "image" && blocks[i].Size == "" && fidelityGraphicSrc.MatchString(blocks[i].Src) {
+			blocks[i].Size = api.Small
+			changed = true
+		}
+		if shrinkBlocks(blocks[i].Blocks) {
+			changed = true
+		}
+	}
+	return changed
 }
 
 func (e *Editorial) importTopicArticle(ctx context.Context, article importedArticle, de, en string) error {

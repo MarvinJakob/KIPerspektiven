@@ -1192,6 +1192,40 @@ func (q *Queries) ListArticleSummaries(ctx context.Context, arg ListArticleSumma
 	return items, nil
 }
 
+const listArticleTexts = `-- name: ListArticleTexts :many
+SELECT id, de, en FROM articles ORDER BY id
+`
+
+type ListArticleTextsRow struct {
+	ID int64
+	De string
+	En sql.NullString
+}
+
+// Ticket #155: Fassungen aller Artikel fuer die einmalige Umstellung der Grafikgroesse.
+func (q *Queries) ListArticleTexts(ctx context.Context) ([]ListArticleTextsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listArticleTexts)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListArticleTextsRow{}
+	for rows.Next() {
+		var i ListArticleTextsRow
+		if err := rows.Scan(&i.ID, &i.De, &i.En); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listConsultationRequests = `-- name: ListConsultationRequests :many
 SELECT id, email, lang, requested_at FROM consultation_requests ORDER BY requested_at DESC, id DESC
 `
@@ -2386,6 +2420,21 @@ func (q *Queries) UpdateArticle(ctx context.Context, arg UpdateArticleParams) er
 		arg.Updated,
 		arg.ID,
 	)
+	return err
+}
+
+const updateArticleTexts = `-- name: UpdateArticleTexts :exec
+UPDATE articles SET de = ?, en = ? WHERE id = ?
+`
+
+type UpdateArticleTextsParams struct {
+	De string
+	En sql.NullString
+	ID int64
+}
+
+func (q *Queries) UpdateArticleTexts(ctx context.Context, arg UpdateArticleTextsParams) error {
+	_, err := q.db.ExecContext(ctx, updateArticleTexts, arg.De, arg.En, arg.ID)
 	return err
 }
 

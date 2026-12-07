@@ -85,6 +85,21 @@ func (e ArticleBlockKind) Valid() bool {
 	}
 }
 
+// Defines values for ArticleBlockSize.
+const (
+	Small ArticleBlockSize = "small"
+)
+
+// Valid indicates whether the value is a known member of the ArticleBlockSize enum.
+func (e ArticleBlockSize) Valid() bool {
+	switch e {
+	case Small:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ArticleTextLayout.
 const (
 	Column   ArticleTextLayout = "column"
@@ -285,6 +300,9 @@ type ArticleBlock struct {
 	Kind        ArticleBlockKind `json:"kind"`
 	Label       string           `json:"label,omitempty"`
 
+	// Size Ticket #155: Größe einer Grafik. Ohne Angabe füllt sie die Breite; small begrenzt sie auf 360 Pixel Höhe.
+	Size ArticleBlockSize `json:"size,omitempty"`
+
 	// Spans Formatierungsbereiche in text (Ticket #136)
 	Spans []ArticleSpan `json:"spans,omitempty"`
 	Src   string        `json:"src,omitempty"`
@@ -294,6 +312,9 @@ type ArticleBlock struct {
 
 // ArticleBlockKind defines model for ArticleBlock.Kind.
 type ArticleBlockKind string
+
+// ArticleBlockSize Ticket #155: Größe einer Grafik. Ohne Angabe füllt sie die Breite; small begrenzt sie auf 360 Pixel Höhe.
+type ArticleBlockSize string
 
 // ArticleEntry defines model for ArticleEntry.
 type ArticleEntry struct {

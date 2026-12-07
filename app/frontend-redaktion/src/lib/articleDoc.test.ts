@@ -19,7 +19,7 @@ const text = (value: string, ...marks: NonNullable<DocNode['marks']>): DocNode =
 const paragraph = (...content: DocNode[]): DocNode => ({ type: 'paragraph', content });
 
 describe('REQ-136-AC5: Öffnen und Speichern verändert den gespeicherten Inhalt nicht', () => {
-  for (const slug of ['vibe-coding', 'softwareentwicklung']) {
+  for (const slug of ['vibe-coding', 'softwareentwicklung', 'fidelity-tests']) {
     for (const lang of ['de', 'en'] as const) {
       it(`${slug} (${lang})`, () => {
         const { blocks } = imported(slug)[lang];
@@ -39,6 +39,16 @@ describe('REQ-136-AC5: Öffnen und Speichern verändert den gespeicherten Inhalt
       { kind: 'unordered', items: [{ title: 'C' }] },
     ];
     expect(roundTrip(blocks)).toEqual(blocks);
+  });
+
+  it('REQ-155-AC5: die Größe einer Grafik bleibt erhalten; volle Breite steht ohne Angabe im Baustein', () => {
+    const small: Block = { kind: 'image', src: '/artikelbild-test-pyramid-de.png', alt: 'Testpyramide', width: 1600, height: 1200, size: 'small' };
+    const full: Block = { kind: 'image', src: '/artikelbild-release-gate-de.png', alt: 'Release Gate', width: 1521, height: 576 };
+    expect(roundTrip([small, full])).toEqual([small, full]);
+    const [image] = blocksToDoc([small]).content ?? [];
+    expect(image.attrs?.size).toBe('small');
+    const { size: _size, ...fullWidth } = small;
+    expect(docToBlocks(doc({ type: 'image', attrs: { ...image.attrs, size: null } }))).toEqual([fullWidth]);
   });
 
   it('alle Layout-Elemente mit und ohne optionale Angaben', () => {

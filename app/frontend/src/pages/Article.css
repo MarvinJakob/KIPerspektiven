@@ -23,6 +23,9 @@
 :is(.managed-article, .vc-reading, .vc-body, .article-body) :is(p, aside, blockquote, :is(ul, ol):not(.vc-index) > li) a:not(.btn) { color: var(--accent); }
 :is(.vc-reading, .vc-body, .article-body) figcaption { margin-top: .5rem; color: var(--text-2); font-size: .9375rem; }
 :is(.vc-reading, .vc-body) .vc-example figcaption { margin-top: 0; font-size: 11px; color: var(--accent); }
+/* #155: Eine kleine Grafik ist höchstens 360 px hoch und steht mittig. Die Breite folgt aus dem Seitenverhältnis der
+   Datei, damit ihr Platz schon vor dem Laden feststeht; in schmalen Fenstern füllt sie weiter die Breite. */
+:is(.managed-article, .vc-reading, .vc-body, .article-body) figure[data-size="small"] { box-sizing: content-box; max-width: calc(360px * var(--figure-ratio, 4 / 3)); margin-inline: auto; }
 @media (max-width: 900px) {
   :is(.managed-article, .vc-reading, .vc-body) > .opinion { grid-template-columns: auto 1fr; }
 }

@@ -19,7 +19,7 @@ Stand: Anforderung #154 (07.12.2026). Die Tests prüfen die Features der Seite. 
 | Fidelity (Playwright) | 157 Tests in 39 Specs (einschließlich 3 Anmeldungen im Setup) | 102 Tests in 34 Specs | 55 Tests, 5 Specs |
 | Vitest `app/frontend` | 166 Testdeklarationen in 24 Dateien | 106 in 17 Dateien (142 statt 311 ausgeführte Tests) | 60 Deklarationen, 7 Dateien |
 | Vitest `app/frontend-redaktion` | 81 in 10 Dateien | 69 in 9 Dateien (74 statt 86 ausgeführte Tests) | 12 Deklarationen, 1 Datei |
-| Go `app/backend` | 111 Testfunktionen | 98 | 13 |
+| Go `app/backend` | 111 Testfunktionen, mit #155 weitere 2 | 98 | 15 |
 | Prozesswerkzeuge `tools` | 60 Tests in 11 Dateien | 46 Tests in 7 Dateien | 14 Tests, 4 Dateien |
 
 Laufzeit des Ausgangsstands im Release Gate [47828100432](https://github.com/MarvinJakob/KIPerspektiven/actions/runs/47828100432): Fidelity-Job 192 s (Image bauen 94 s, Akzeptanztests 71 s bei 246 s Testzeit auf 4 Workern), Backend 26 s (Go-Tests 13 s), Frontends 15 s und 11 s, Prozesswerkzeuge 7 s. Die Messwerte nach der Änderung stehen im Ticket #154.
@@ -31,7 +31,7 @@ Vollständig entfernt:
 | Gruppe | Tests | Grund |
 |---|---|---|
 | Specs `119-profil-conference-speaker`, `131-startseite-readiness-schaltflaeche`, `132-themenpfeil`, `138-news-desktop-layout` | 25 | Wortlaut einer Liste, Farben, Abstände und Breiten in Pixeln, Varianten je Breite und Sprache. Schaltfläche und Pfeil der Startseite prüft `34-startseite-kurzcheck` je einmal. |
-| Spec `147-fidelity-tests-entwurf`, Go-Tests `TestREQ147…` mit Vorlage | 2 + 6 | Wortlaut, Grafiken und Status eines einzelnen Artikels; kein Feature. Anlage und einmalige Überführung prüft `TestREQ136AC1…`. |
+| Spec `147-fidelity-tests-entwurf`, Go-Tests `TestREQ147…` mit Vorlage und `TestREQ155AC6…` (mit #155 hinzugekommen) | 2 + 6 + 2 | Wortlaut, Grafiken, Status und einmalige Umstellung eines einzelnen Artikels; kein Feature. Anlage und einmalige Überführung prüft `TestREQ136AC1…`. |
 | Go: `TestREQ64AC10…`, `TestREQ136AC2…`, `TestREQ75SeitengroesseIstZwanzig`, `TestREQ90AC4FehlerWirdProtokolliert`, `TestNewsOverviewTitle`, `TestREQ124AC11…`, `TestREQ124AC5VorschaubildDatei` | 7 | Einmalige Datenmigration, Inhalt eines Artikels, Konstante gleich Sollwert, simulierter Datenbankausfall, Wiederholung von `TestPublicPageTitles`, Momentaufnahme der Produktionsseite, Abmessungen einer Bilddatei. |
 | Vitest `design`, `consentTexts`, `i18n/news`, `i18n/profile`, `content/legal/datenschutz`, `ArticleByline`, `Post`, Redaktion `PageViewsChart` | 8 Dateien | CSS-Regeln und Farbwerte als Text, wörtliche Oberflächentexte, Pflichtangaben mit fest hinterlegten Sollwerten (bleiben in `74-datenschutz`), Negativprüfungen entfernter Inhalte, Wiederholung von `ArticleView`. |
 | Vitest `ArticleView`: Golden-Dateien unter `src/test/golden/` | 5 Dateien | Wortgetreuer Vergleich der überführten Artikel aus #136; einmalige Prüfung der Überführung. Die Regeln für Formatierung, sichere Links, Nummerierung und Lesetext bleiben. |
@@ -69,6 +69,7 @@ Gekürzte Specs (Tests vorher → nachher):
 | Themenartikel „Vibe Coding“ | `18-vibe-coding` (3): Inhalt DE/EN, Sprunglinks, Grafik | `ArticleView`, `articleMeta` |
 | Themenartikel „Softwareentwicklung“ | `19-softwareentwicklung` (2): Inhalt mit Autor, Stand und Lesezeit, Grafiken | `ArticleView`, `articleMeta` |
 | Redaktionelle Themenartikel | `67-themenartikel` (3): Inhalt und Status öffentlich, Zugriffsschutz, Editor | `ArticleBlocks`, Go `TestArticleValidation`, `TestREQ136…` |
+| Bildgröße in Themenartikeln (#155) | – (Maße bei der Umsetzung einmalig nachgewiesen, Ticket #155) | `ArticleBlocks`, `articleDoc`, Go `TestArticleValidation` |
 | Vorschau für Themenartikel | `141-themenartikel-vorschau` (5): Vorschau mit ungespeichertem Stand, gleicher Aufbau wie die veröffentlichte Seite, Sprachfassung mit Rückkehr zum Editor, Hinweis bei leerer Fassung, Zugriffsschutz | `articlePreview` (beide Frontends), `ArticlePreview`, Go `TestREQ141…` |
 | News: Übersicht, Beitrag, Nachladen | `20-blog` (4), `75-blog-nachladen` (1), `76-news` (2) | `Blog`, `PostRow`, `PostAuthor`, Go `TestREQ75…` |
 | Mobiles Inhaltsverzeichnis | `98-mobiles-inhaltsverzeichnis` (3): Abschnitte, Markierung, Sprung | `toc`, `MobileToc` |

@@ -53,7 +53,8 @@
         "src": "/artikelbild-test-pyramid-de.png",
         "alt": "Testpyramide mit drei Ebenen: unten Feature (Unit Tests), in der Mitte Integration und System, an der Spitze Acceptance.",
         "width": 1600,
-        "height": 1200
+        "height": 1200,
+        "size": "small"
       },
       {
         "kind": "paragraph",
@@ -77,7 +78,8 @@
         "src": "/artikelbild-fidelity-guardrails-de.png",
         "alt": "Die Entwicklung der Features verläuft als Pfeil nach rechts oben, links und rechts davon begrenzen Fidelity Guardrails die Route.",
         "width": 1498,
-        "height": 1050
+        "height": 1050,
+        "size": "small"
       },
       {
         "kind": "paragraph",
@@ -109,7 +111,8 @@
         "src": "/artikelbild-fidelity-diamond-de.png",
         "alt": "Raute mit zwei Hälften: unten Feature mit der Spitze Technical excellence, oben Fidelity mit der Spitze User Acceptance.",
         "width": 1440,
-        "height": 912
+        "height": 912,
+        "size": "small"
       },
       {
         "kind": "paragraph",
@@ -175,7 +178,8 @@
         "src": "/artikelbild-test-pyramid-en.png",
         "alt": "Test pyramid with three levels: Feature (Unit Tests) at the bottom, Integration and System in the middle, Acceptance at the top.",
         "width": 1600,
-        "height": 1200
+        "height": 1200,
+        "size": "small"
       },
       {
         "kind": "paragraph",
@@ -199,7 +203,8 @@
         "src": "/artikelbild-fidelity-guardrails-en.png",
         "alt": "The development of the features runs as an arrow towards the upper right; to its left and right, Fidelity Guardrails mark the limits of the route.",
         "width": 1498,
-        "height": 1050
+        "height": 1050,
+        "size": "small"
       },
       {
         "kind": "paragraph",
@@ -231,7 +236,8 @@
         "src": "/artikelbild-fidelity-diamond-en.png",
         "alt": "Diamond with two halves: Feature at the bottom with the tip Technical excellence, Fidelity at the top with the tip User Acceptance.",
         "width": 1440,
-        "height": 912
+        "height": 912,
+        "size": "small"
       },
       {
         "kind": "paragraph",
