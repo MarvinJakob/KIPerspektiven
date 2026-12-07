@@ -47,8 +47,8 @@ const repo = {
   'app/api/openapi.yaml': 'openapi: 3.1.0',
   'app/deploy/deploy.sh': '#!/bin/sh',
   'app/docs/betrieb.md': '# Betrieb',
-  'tools/board.mjs': 'export {}',
-  'tools/worker.test.mjs': "import './board.mjs';",
+  'tools/release-handover.mjs': 'export {}',
+  'tools/release-handover.test.mjs': "import './release-handover.mjs';",
   'res/diagram.png': 'png',
   'res/other.png': 'png',
   'mock/footer/index.html': '<html></html>',
@@ -148,7 +148,7 @@ test('REQ-55-AC1: Frontend-Konfiguration betrifft alle Unit-Tests und alle Specs
 });
 
 test('REQ-55-AC1: Prozesswerkzeuge und Repository-Dokumente wählen nur die Prozesswerkzeug-Tests', () => {
-  for (const file of ['tools/board.mjs', 'AGENTS.md']) {
+  for (const file of ['tools/release-handover.mjs', 'AGENTS.md']) {
     const plan = select([file]);
     assert.equal(plan.process, true, file);
     assert.deepEqual([plan.backend, plan.frontends, plan.e2e], [[], {}, []], file);
