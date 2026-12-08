@@ -2,7 +2,9 @@ package web
 
 import (
 	"encoding/xml"
+	"errors"
 	"net/http"
+	"strconv"
 	"time"
 
 	"ki-web/backend/internal/service"
@@ -27,7 +29,7 @@ type xmlLink struct {
 	Href     string `xml:"href,attr"`
 }
 
-// sitemap erzeugt die Sitemap aus der Datenbank. Sie enthält nur veröffentlichte Beiträge und
+// sitemap erzeugt die Sitemap aus der Datenbank. Sie enthält nur veröffentlichte Beiträge und Themenartikel und
 // je Seite nur die Sprachen, in denen sie tatsächlich vorliegt.
 func (s *Site) sitemap(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
@@ -37,6 +39,11 @@ func (s *Site) sitemap(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	topics, err := s.svc.Topics(ctx, service.DE)
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	articles, err := s.svc.Articles(ctx, service.DE)
 	if err != nil {
 		s.fail(w, err)
 		return
@@ -77,6 +84,26 @@ func (s *Site) sitemap(w http.ResponseWriter, r *http.Request) {
 	}
 	for _, p := range posts {
 		add(p.Translations, "/blog/"+p.Slug, p.UpdatedAt)
+	}
+	// Veröffentlichte Themenartikel ohne Themenadresse (Ticket #168); mit Themenadresse stehen sie oben als Thema.
+	// Der Artikel führt nur ein Datum „Stand“ ohne Uhrzeit, daher ohne lastmod.
+	for _, a := range articles.Items {
+		if a.TopicSlug != "" {
+			continue
+		}
+		langs := []service.Lang{service.DE}
+		english, err := s.svc.Article(ctx, a.Id, service.EN)
+		if errors.Is(err, service.ErrNotFound) {
+			continue // inzwischen zurückgenommen oder gelöscht
+		}
+		if err != nil {
+			s.fail(w, err)
+			return
+		}
+		if service.Lang(english.Lang) == service.EN {
+			langs = service.Langs
+		}
+		add(langs, "/themenartikel/"+strconv.FormatInt(a.Id, 10), time.Time{})
 	}
 	// Dimensionsseiten des KI-Audits: Inhalte aus dem Repository, daher ohne lastmod
 	for _, slug := range s.audit.Slugs() {
