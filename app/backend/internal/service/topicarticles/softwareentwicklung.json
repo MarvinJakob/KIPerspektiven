@@ -1,6 +1,7 @@
 {
   "de": {
     "title": "KI in der Software­entwicklung",
+    "topic": "Softwareentwicklung",
     "layout": "wide",
     "blocks": [
       {
@@ -68,6 +69,7 @@
   },
   "en": {
     "title": "AI in Software Development",
+    "topic": "Software Development",
     "layout": "wide",
     "blocks": [
       {

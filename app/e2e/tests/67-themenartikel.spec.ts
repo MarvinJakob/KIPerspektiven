@@ -188,7 +188,8 @@ test.describe('Redaktionsoberfläche', () => {
           // Der innere Locator gilt relativ zum Listeneintrag.
           const entry = site.locator('#themen-liste > li').filter({ has: site.locator('a[href="/' + lang + '/themenartikel/' + id + '"]') });
           await expect(entry).toHaveCount(1);
-          await expect(entry.locator('.home-topic-copy > p')).toHaveText(teaser[lang].text);
+          // Der Kurztext ist der Absatz nach der Überschrift; davor steht seit #164 die Themenzeile.
+          await expect(entry.locator('.home-topic-copy > h3 + p')).toHaveText(teaser[lang].text);
           await expect(entry).not.toContainText(teaser[lang].article);
           await expect(entry).not.toContainText(teaser[lang].subtitle);
           // REQ-164-AC3: Das Topic der Sprachfassung steht oberhalb des Titels im Eintrag.

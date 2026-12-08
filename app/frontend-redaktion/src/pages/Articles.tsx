@@ -11,7 +11,8 @@ import './Articles.css';
 
 /**
  * Themenartikel der Redaktion (#67, #136): Übersicht und Editor mit deutscher und optionaler englischer Fassung.
- * Abstract-Titel und Abstract je Fassung kündigen den Artikel auf der Startseite an (#162).
+ * Abstract-Titel und Abstract je Fassung kündigen den Artikel auf der Startseite an (#162); das Artikel-Topic je
+ * Fassung steht dort als Themenzeile über der Überschrift (#164).
  * Speichern prüft zuerst die Titel, dann die Alternativtexte aller Bilder; eine leere englische Fassung wird nicht
  * gesendet. Veröffentlichen und Zurücknehmen speichern den aktuellen Stand mit dem neuen Status.
  */
@@ -160,6 +161,13 @@ function Editor({ article, me, authors }: { article?: Article; me: Me; authors: 
           <button type="button" className="article-preview" title="Gewählte Sprachfassung in einem neuen Tab so ansehen, wie sie auf der Website erscheint" onClick={preview}>Vorschau</button>
         </div>
         {article?.topicSlug && <p className="article-address">Öffentliche Adresse: /{language}/themen/{article.topicSlug}</p>}
+        {/* Ticket #164: Themenzeile des Eintrags unter „Aktuell im Fokus“, je Sprachfassung und optional. */}
+        <label htmlFor="article-topic">Artikel-Topic</label>
+        <input id="article-topic" aria-describedby="topic-hint" value={content.topic ?? ''}
+          onChange={e => change({ ...content, topic: e.target.value })} />
+        <p id="topic-hint" className="field-hint">
+          Das Artikel-Topic steht auf der Startseite unter „Aktuell im Fokus“ in Orange über der Überschrift des Eintrags. Bleibt das Feld leer, entfällt die Zeile.
+        </p>
         <label htmlFor="article-title">Titel</label>
         <input id="article-title" ref={titleRef} aria-invalid={invalidTitle === language} aria-describedby={invalidTitle === language ? 'title-error' : undefined}
           value={content.title} onChange={e => { change({ ...content, title: e.target.value }); setInvalidTitle(undefined); }} />

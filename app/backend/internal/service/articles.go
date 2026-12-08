@@ -142,11 +142,13 @@ func encodeArticleText(text api.ArticleText) (string, error) {
 	return marshalArticleText(text)
 }
 
-// marshalArticleText liefert die gespeicherte Form einer Fassung ohne Prüfung: Titel, Untertitel, Abstract-Titel
-// und Abstract ohne Rand. Ein Abstract-Feld aus reinem Leerraum ist damit leer (REQ-162-AC3).
+// marshalArticleText liefert die gespeicherte Form einer Fassung ohne Prüfung: Titel, Untertitel, Topic,
+// Abstract-Titel und Abstract ohne Rand. Ein Abstract-Feld oder Topic aus reinem Leerraum ist damit leer
+// (REQ-162-AC3, REQ-164-AC4).
 func marshalArticleText(text api.ArticleText) (string, error) {
 	text.Title = strings.TrimSpace(text.Title)
 	text.Subtitle = strings.TrimSpace(text.Subtitle)
+	text.Topic = strings.TrimSpace(text.Topic)
 	text.AbstractTitle = strings.TrimSpace(text.AbstractTitle)
 	text.Abstract = strings.TrimSpace(text.Abstract)
 	if text.Blocks == nil {
@@ -160,7 +162,8 @@ func marshalArticleText(text api.ArticleText) (string, error) {
 // englische ist optional. Autor ist input.AuthorId, sonst beim Anlegen actor und beim Speichern der bisherige
 // Autor; ein neu gesetzter Autor muss aktiv sein und Beiträge bearbeiten dürfen. Der Stand (Updated) ist das
 // Datum der letzten inhaltlichen Änderung in deutscher Ortszeit: Er bleibt bei unverändertem Inhalt erhalten,
-// auch bei einem Statuswechsel (REQ-136-AC5, REQ-136-AC15). Ein unbekannter Artikel ergibt ErrNotFound.
+// auch bei einem Statuswechsel (REQ-136-AC5, REQ-136-AC15). Die Erstveröffentlichung entsteht beim ersten Speichern
+// als veröffentlicht und bleibt danach bestehen (REQ-164-AC1). Ein unbekannter Artikel ergibt ErrNotFound.
 func (e *Editorial) SaveArticle(ctx context.Context, id *int64, actor int64, input api.ArticleInput) (api.EditorArticle, error) {
 	var result api.EditorArticle
 	if !input.Status.Valid() {
@@ -210,10 +213,15 @@ func (e *Editorial) SaveArticle(ctx context.Context, id *int64, actor int64, inp
 			return result, invalid("Bitte ein aktives Konto mit Redaktionsberechtigung wählen.")
 		}
 	}
+	// REQ-164-AC1: Zeitpunkt der ersten Veröffentlichung; ein bereits gespeicherter Wert bleibt (UpdateArticle).
+	var published sql.NullString
+	if input.Status == api.Published {
+		published = sql.NullString{String: formatPublished(e.now()), Valid: true}
+	}
 	if id == nil {
-		articleID, err = q.InsertArticle(ctx, store.InsertArticleParams{AuthorID: actor, Status: string(input.Status), De: de, En: en, Updated: updated})
+		articleID, err = q.InsertArticle(ctx, store.InsertArticleParams{AuthorID: actor, Status: string(input.Status), De: de, En: en, Updated: updated, FirstPublishedAt: published})
 	} else {
-		err = q.UpdateArticle(ctx, store.UpdateArticleParams{ID: articleID, AuthorID: actor, Status: string(input.Status), De: de, En: en, Updated: updated})
+		err = q.UpdateArticle(ctx, store.UpdateArticleParams{ID: articleID, AuthorID: actor, Status: string(input.Status), De: de, En: en, Updated: updated, FirstPublishedAt: published})
 	}
 	if err != nil {
 		return result, err
@@ -224,6 +232,12 @@ func (e *Editorial) SaveArticle(ctx context.Context, id *int64, actor int64, inp
 	}
 	return result, tx.Commit()
 }
+
+// publishedLayout ist die gespeicherte Form der Erstveröffentlichung: UTC mit fester Länge, damit die Reihenfolge
+// der Texte der zeitlichen Reihenfolge entspricht, auch innerhalb einer Sekunde.
+const publishedLayout = "2006-01-02T15:04:05.000Z"
+
+func formatPublished(t time.Time) string { return t.UTC().Format(publishedLayout) }
 
 func articleError(err error) error {
 	if errors.Is(err, sql.ErrNoRows) {
@@ -275,8 +289,10 @@ func articleSummaries(ctx context.Context, q store.Querier, lang Lang, editorial
 	out := api.ArticleList{Items: make([]api.ArticleSummary, 0, len(rows))}
 	for _, row := range rows {
 		// Ticket #162: Abstract-Titel und Abstract für den Teaser der Landingpage, ohne Rand auch bei Altbeständen.
+		// Ticket #164: Topic der gewählten Fassung und die Themenadresse, falls der Artikel eine hat.
 		item := api.ArticleSummary{Id: row.ID, Title: row.Title, Subtitle: row.Subtitle,
-			AbstractTitle: strings.TrimSpace(row.AbstractTitle), Abstract: strings.TrimSpace(row.Abstract)}
+			AbstractTitle: strings.TrimSpace(row.AbstractTitle), Abstract: strings.TrimSpace(row.Abstract),
+			Topic: strings.TrimSpace(row.Topic), TopicSlug: row.TopicSlug.String}
 		if editorial {
 			status := api.PostStatus(row.Status)
 			item.Status = &status
@@ -292,9 +308,9 @@ func (e *Editorial) Articles(ctx context.Context) (api.ArticleList, error) {
 	return articleSummaries(ctx, e.q, DE, true)
 }
 
-// Articles liefert die veröffentlichten Themenartikel ohne Themenadresse, neueste zuerst. Titel, Untertitel,
-// Abstract-Titel und Abstract kommen aus der englischen Fassung, wenn sie gewünscht und vorhanden ist, sonst aus
-// der deutschen (REQ-162-AC4).
+// Articles liefert alle veröffentlichten Themenartikel, auch die mit Themenadresse, die neueste Erstveröffentlichung
+// zuerst (REQ-164-AC1). Titel, Untertitel, Abstract-Titel, Abstract und Topic kommen aus der englischen Fassung,
+// wenn sie gewünscht und vorhanden ist, sonst aus der deutschen (REQ-162-AC4).
 func (p *Public) Articles(ctx context.Context, lang Lang) (api.ArticleList, error) {
 	return articleSummaries(ctx, p.q, lang, false)
 }
@@ -416,11 +432,13 @@ type importedArticle struct {
 	topic   bool
 	status  string
 	updated string // Stand laut Textvorlage
+	// published ist die belegte Erstveröffentlichung (Ticket #164): der Commit, mit dem die Themenseite auf main kam.
+	published time.Time
 }
 
 var importedArticles = []importedArticle{
-	{key: "softwareentwicklung", topic: true, status: "published", updated: "2026-11-16"},
-	{key: "vibe-coding", topic: true, status: "published", updated: "2026-11-16"},
+	{key: "softwareentwicklung", topic: true, status: "published", updated: "2026-11-16", published: time.Date(2026, 11, 6, 7, 52, 23, 0, time.UTC)},
+	{key: "vibe-coding", topic: true, status: "published", updated: "2026-11-16", published: time.Date(2026, 11, 17, 22, 4, 46, 0, time.UTC)},
 	// Ticket #147: Entwurf ohne Themenadresse. Die Redaktion stellt ihn fertig und veröffentlicht ihn selbst.
 	{key: "fidelity-tests", status: "draft", updated: "2026-12-07"},
 }
@@ -428,8 +446,11 @@ var importedArticles = []importedArticle{
 // ImportTopicArticles legt die Artikel „KI in der Softwareentwicklung“ und „Vibe Coding“ einmalig als
 // veröffentlichte Themenartikel an (REQ-136-AC1) und „Fidelity Tests“ einmalig als Entwurf (REQ-147-AC1).
 // Ohne Autorenkonto wartet die Anlage bis zum nächsten Start. Ein angelegter Artikel gehört der Redaktion:
-// Er wird weder überschrieben noch nach dem Löschen erneut angelegt (REQ-147-AC7).
+// Er wird weder überschrieben noch nach dem Löschen erneut angelegt (REQ-147-AC7). Danach laufen die einmaligen
+// Umstellungen des Bestands (#155, #164).
 func (e *Editorial) ImportTopicArticles(ctx context.Context) error {
+	// Topics der Artikel mit Themenadresse laut Textvorlage, für die einmalige Übernahme in den Bestand (#164).
+	topics := map[string][2]string{}
 	for _, article := range importedArticles {
 		raw, err := topicArticles.ReadFile("topicarticles/" + article.key + ".json")
 		if err != nil {
@@ -450,11 +471,101 @@ func (e *Editorial) ImportTopicArticles(ctx context.Context) error {
 		if err := e.importTopicArticle(ctx, article, de, en); err != nil {
 			return fmt.Errorf("artikel %s anlegen: %w", article.key, err)
 		}
+		if article.topic {
+			topics[article.key] = [2]string{texts.De.Topic, texts.En.Topic}
+		}
 	}
 	if err := e.shrinkFidelityGraphics(ctx); err != nil {
 		return fmt.Errorf("grafiken in fidelity tests umstellen: %w", err)
 	}
+	if err := e.adoptFocusFields(ctx, topics); err != nil {
+		return fmt.Errorf("topics und erstveröffentlichung übernehmen: %w", err)
+	}
 	return nil
+}
+
+// focusFieldsAdopted ist der Merker der einmaligen Übernahme in article_imports (Spalte topic_slug).
+const focusFieldsAdopted = "aktuell-im-fokus-topics"
+
+// adoptFocusFields ergänzt einmalig den Bestand aus der Zeit vor Ticket #164. Die Artikel der Themenadressen
+// erhalten in beiden Fassungen das Topic, das die Startseite bisher fest zeigte (REQ-164-AC5), und ihre belegte
+// Erstveröffentlichung. Jeder weitere bereits veröffentlichte Artikel gilt als zum Zeitpunkt der Übernahme
+// erstmals veröffentlicht; untereinander bleibt damit die bisherige Reihenfolge (später angelegt zuerst). Entwürfe
+// ohne Beleg erhalten ihre Erstveröffentlichung mit der nächsten Veröffentlichung. Der Stand der Artikel bleibt.
+// Danach gehören die Felder der Redaktion: Die Übernahme läuft nur einmal.
+func (e *Editorial) adoptFocusFields(ctx context.Context, topics map[string][2]string) error {
+	tx, err := e.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	q := e.q.WithTx(tx)
+	if done, err := q.ArticleImported(ctx, focusFieldsAdopted); err != nil || done > 0 {
+		return err
+	}
+	articles, err := q.ListArticlesForAdoption(ctx)
+	if err != nil {
+		return err
+	}
+	evidence := map[string]time.Time{}
+	for _, article := range importedArticles {
+		if !article.published.IsZero() {
+			evidence[article.key] = article.published
+		}
+	}
+	now := e.now()
+	for _, article := range articles {
+		slug := article.TopicSlug.String
+		if topic, ok := topics[slug]; ok && article.TopicSlug.Valid {
+			de, changedDe, err := withTopic(article.De, topic[0])
+			if err != nil {
+				return fmt.Errorf("artikel %d (de): %w", article.ID, err)
+			}
+			en, changedEn := article.En, false
+			if en.Valid {
+				if en.String, changedEn, err = withTopic(en.String, topic[1]); err != nil {
+					return fmt.Errorf("artikel %d (en): %w", article.ID, err)
+				}
+			}
+			if changedDe || changedEn {
+				if err := q.UpdateArticleTexts(ctx, store.UpdateArticleTextsParams{De: de, En: en, ID: article.ID}); err != nil {
+					return err
+				}
+			}
+		}
+		if article.FirstPublishedAt.Valid {
+			continue
+		}
+		published, known := evidence[slug]
+		if !known || !article.TopicSlug.Valid {
+			if article.Status != string(api.Published) {
+				continue
+			}
+			published = now
+		}
+		if err := q.SetArticleFirstPublished(ctx, store.SetArticleFirstPublishedParams{
+			FirstPublishedAt: sql.NullString{String: formatPublished(published), Valid: true}, ID: article.ID}); err != nil {
+			return err
+		}
+	}
+	if err := q.MarkArticleImported(ctx, store.MarkArticleImportedParams{TopicSlug: focusFieldsAdopted, ImportedAt: formatTime(now)}); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// withTopic setzt in einer gespeicherten Fassung das Topic, sofern sie noch keines hat.
+func withTopic(raw, topic string) (string, bool, error) {
+	var text api.ArticleText
+	if err := json.Unmarshal([]byte(raw), &text); err != nil {
+		return "", false, err
+	}
+	if topic == "" || strings.TrimSpace(text.Topic) != "" {
+		return raw, false, nil
+	}
+	text.Topic = topic
+	out, err := marshalArticleText(text)
+	return out, true, err
 }
 
 // fidelityGraphicsSmall ist der Merker der einmaligen Umstellung in article_imports (Spalte topic_slug).
@@ -549,9 +660,13 @@ func (e *Editorial) importTopicArticle(ctx context.Context, article importedArti
 	if err != nil {
 		return err
 	}
+	var published sql.NullString
+	if !article.published.IsZero() {
+		published = sql.NullString{String: formatPublished(article.published), Valid: true}
+	}
 	if _, err := q.InsertArticle(ctx, store.InsertArticleParams{
 		AuthorID: author, Status: article.status, De: de, En: sql.NullString{String: en, Valid: true},
-		Updated: article.updated, TopicSlug: sql.NullString{String: article.key, Valid: article.topic},
+		Updated: article.updated, TopicSlug: sql.NullString{String: article.key, Valid: article.topic}, FirstPublishedAt: published,
 	}); err != nil {
 		return err
 	}

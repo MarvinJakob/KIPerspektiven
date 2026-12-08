@@ -390,19 +390,18 @@ svg { display: block; }
 /* Themenliste: die ganze Zeile ist über den gestreckten Link klickbar. */
 .home-topics { list-style: none; margin: 0; padding: 0; }
 .home-topics li {
-  position: relative; display: grid; grid-template-columns: 96px minmax(0, 1fr) 56px; gap: 32px; align-items: center;
+  position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 56px; gap: 32px; align-items: center;
   padding: 40px 24px; margin-inline: -24px; border-top: 1px solid var(--border);
   transition: background-color var(--dur-fast) ease;
 }
 .home-topics li:last-child { border-bottom: 1px solid var(--border); }
 .home-topics li:hover, .home-topics li:focus-within { background: var(--soft); }
-.home-topics .topic-number { padding: 0; border: 0; font-size: 3rem; font-weight: 700; letter-spacing: -.05em; line-height: 1; color: var(--brand); font-variant-numeric: tabular-nums; }
 .home-topic-copy { display: grid; gap: 10px; max-width: 760px; min-width: 0; }
 .home-topic-kicker { font-size: .8125rem; font-weight: 650; letter-spacing: .04em; text-transform: uppercase; color: var(--accent); }
 .home-topics h3 { font-size: clamp(1.35rem, 2.2vw, 1.75rem); font-weight: 650; line-height: 1.25; letter-spacing: -.025em; hyphens: auto; overflow-wrap: break-word; }
 .home-topic-link { text-decoration: none; color: inherit; border-radius: 4px; }
 .home-topic-link::after { content: ""; position: absolute; inset: 0; }
-.home-topic-copy > p:last-child { color: var(--text-2); }
+.home-topic-text { color: var(--text-2); }
 /* Der Pfeil ist Schmuck: Durch das transform beim Hover läge er sonst über der Klickfläche des Links
    (.home-topic-link::after) und finge den Klick ab (#132). */
 .home-topic-go {
@@ -1006,8 +1005,7 @@ svg { display: block; }
   .home-hero { padding-block: 64px 72px; }
   .home-hero-foot { grid-template-columns: minmax(0, 1fr); align-items: start; }
   .home-section { padding-block: 72px; }
-  .home-topics li { grid-template-columns: 64px minmax(0, 1fr) 48px; gap: 20px; }
-  .home-topics .topic-number { font-size: 2rem; }
+  .home-topics li { grid-template-columns: minmax(0, 1fr) 48px; gap: 20px; }
   .home-topic-go { width: 48px; height: 48px; }
   .check { padding: 44px 32px 36px; border-radius: 24px; }
 }
@@ -1017,7 +1015,6 @@ svg { display: block; }
   .home-section { padding-block: 60px; }
   .home-section-title { margin-bottom: 28px; }
   .home-topics li { grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 28px 16px; margin-inline: -16px; }
-  .home-topics .topic-number { font-size: 1.5rem; }
   .home-topic-go { display: none; }
   .check { padding: 32px 20px 28px; }
   .check-question { min-height: 3.24em; }

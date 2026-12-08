@@ -385,6 +385,12 @@ type ArticleSummary struct {
 	Status   *PostStatus `json:"status,omitempty"`
 	Subtitle string      `json:"subtitle,omitempty"`
 	Title    string      `json:"title"`
+
+	// Topic Ticket #164: Artikel-Topic der gewählten Fassung, sonst leer
+	Topic string `json:"topic,omitempty"`
+
+	// TopicSlug Ticket #164: Thema, unter dessen Adresse /themen/<slug> der Artikel erscheint; fehlt bei /themenartikel/<id>
+	TopicSlug string `json:"topicSlug,omitempty"`
 }
 
 // ArticleText defines model for ArticleText.
@@ -400,6 +406,9 @@ type ArticleText struct {
 	Layout   ArticleTextLayout `json:"layout,omitempty"`
 	Subtitle string            `json:"subtitle,omitempty"`
 	Title    string            `json:"title"`
+
+	// Topic Ticket #164: Artikel-Topic, die Themenzeile über der Überschrift unter „Aktuell im Fokus“; leer entfällt sie
+	Topic string `json:"topic,omitempty"`
 }
 
 // ArticleTextLayout Ticket #136: schmale Lesespalte (Standard), breiter Lesefluss oder Magazin

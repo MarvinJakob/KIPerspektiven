@@ -31,7 +31,7 @@ describe('Teaser-Texte eines Themenartikels', () => {
 // Anforderung #164: Eintrag unter „Aktuell im Fokus“ mit Artikel-Topic. Sollwerte aus REQ-164-AC3, REQ-164-AC4 und
 // der Spezifikation im Ticket: Artikel mit Themenadresse behalten Leitfrage, Kurztext und Ziel `/themen/<slug>`.
 describe('Eintrag unter „Aktuell im Fokus“', () => {
-  const fixed = [{ slug: 'vibe-coding' as const, title: 'unbenutzt', question: 'Leitfrage', text: 'Kurztext der Startseite' }];
+  const fixed = [{ slug: 'vibe-coding' as const, question: 'Leitfrage', text: 'Kurztext der Startseite' }];
 
   it('REQ-164-AC3: Themenartikel ohne Themenadresse mit Topic, Teaser-Texten und Ziel /themenartikel/<id>', () => {
     expect(focusEntry({ ...article, id: 7, topic: ' Qualität ', abstractTitle: 'Teaser-Überschrift' }, fixed)).toEqual({

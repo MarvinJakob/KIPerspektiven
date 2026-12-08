@@ -518,21 +518,22 @@ func (q *Queries) FinishSocialShare(ctx context.Context, arg FinishSocialSharePa
 }
 
 const getEditorArticle = `-- name: GetEditorArticle :one
-SELECT a.id, a.author_id, a.status, a.de, a.en, a.topic_slug, a.updated, u.email, u.display_name, u.active
+SELECT a.id, a.author_id, a.status, a.de, a.en, a.topic_slug, a.updated, a.first_published_at, u.email, u.display_name, u.active
 FROM articles a JOIN users u ON u.id = a.author_id WHERE a.id = ?
 `
 
 type GetEditorArticleRow struct {
-	ID          int64
-	AuthorID    int64
-	Status      string
-	De          string
-	En          sql.NullString
-	TopicSlug   sql.NullString
-	Updated     string
-	Email       string
-	DisplayName string
-	Active      bool
+	ID               int64
+	AuthorID         int64
+	Status           string
+	De               string
+	En               sql.NullString
+	TopicSlug        sql.NullString
+	Updated          string
+	FirstPublishedAt sql.NullString
+	Email            string
+	DisplayName      string
+	Active           bool
 }
 
 func (q *Queries) GetEditorArticle(ctx context.Context, id int64) (GetEditorArticleRow, error) {
@@ -546,6 +547,7 @@ func (q *Queries) GetEditorArticle(ctx context.Context, id int64) (GetEditorArti
 		&i.En,
 		&i.TopicSlug,
 		&i.Updated,
+		&i.FirstPublishedAt,
 		&i.Email,
 		&i.DisplayName,
 		&i.Active,
@@ -912,16 +914,17 @@ func (q *Queries) GetUserByID(ctx context.Context, id int64) (User, error) {
 }
 
 const insertArticle = `-- name: InsertArticle :one
-INSERT INTO articles (status, author_id, de, en, updated, topic_slug) VALUES (?, ?, ?, ?, ?, ?) RETURNING id
+INSERT INTO articles (status, author_id, de, en, updated, topic_slug, first_published_at) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id
 `
 
 type InsertArticleParams struct {
-	Status    string
-	AuthorID  int64
-	De        string
-	En        sql.NullString
-	Updated   string
-	TopicSlug sql.NullString
+	Status           string
+	AuthorID         int64
+	De               string
+	En               sql.NullString
+	Updated          string
+	TopicSlug        sql.NullString
+	FirstPublishedAt sql.NullString
 }
 
 func (q *Queries) InsertArticle(ctx context.Context, arg InsertArticleParams) (int64, error) {
@@ -932,6 +935,7 @@ func (q *Queries) InsertArticle(ctx context.Context, arg InsertArticleParams) (i
 		arg.En,
 		arg.Updated,
 		arg.TopicSlug,
+		arg.FirstPublishedAt,
 	)
 	var id int64
 	err := row.Scan(&id)
@@ -1144,13 +1148,15 @@ func (q *Queries) ListAllUserRoles(ctx context.Context) ([]UserRole, error) {
 }
 
 const listArticleSummaries = `-- name: ListArticleSummaries :many
-SELECT id, status,
+SELECT id, status, topic_slug,
   CAST(json_extract(CASE WHEN ?1 = 'en' AND en IS NOT NULL THEN en ELSE de END, '$.title') AS TEXT) AS title,
   CAST(coalesce(json_extract(CASE WHEN ?1 = 'en' AND en IS NOT NULL THEN en ELSE de END, '$.subtitle'), '') AS TEXT) AS subtitle,
   CAST(coalesce(json_extract(CASE WHEN ?1 = 'en' AND en IS NOT NULL THEN en ELSE de END, '$.abstractTitle'), '') AS TEXT) AS abstract_title,
-  CAST(coalesce(json_extract(CASE WHEN ?1 = 'en' AND en IS NOT NULL THEN en ELSE de END, '$.abstract'), '') AS TEXT) AS abstract
-FROM articles WHERE ?2 OR (status = 'published' AND topic_slug IS NULL)
-ORDER BY id DESC
+  CAST(coalesce(json_extract(CASE WHEN ?1 = 'en' AND en IS NOT NULL THEN en ELSE de END, '$.abstract'), '') AS TEXT) AS abstract,
+  CAST(coalesce(json_extract(CASE WHEN ?1 = 'en' AND en IS NOT NULL THEN en ELSE de END, '$.topic'), '') AS TEXT) AS topic,
+  CAST(iif(?2, '', coalesce(first_published_at, '')) AS TEXT) AS sort_key
+FROM articles WHERE ?2 OR status = 'published'
+ORDER BY sort_key DESC, id DESC
 `
 
 type ListArticleSummariesParams struct {
@@ -1161,14 +1167,18 @@ type ListArticleSummariesParams struct {
 type ListArticleSummariesRow struct {
 	ID            int64
 	Status        string
+	TopicSlug     sql.NullString
 	Title         string
 	Subtitle      string
 	AbstractTitle string
 	Abstract      string
+	Topic         string
+	SortKey       string
 }
 
-// Oeffentlich ohne Artikel mit Themenadresse: Sie sind ueber ihr Thema erreichbar (REQ-136-AC4).
-// Abstract-Titel und Abstract stammen aus derselben Fassung wie Titel und Untertitel (REQ-162-AC4).
+// Oeffentlich alle veroeffentlichten Artikel, die neueste Erstveroeffentlichung zuerst, bei gleichem Zeitpunkt der
+// spaeter angelegte (REQ-164-AC1); fuer die Redaktion alle Artikel, der zuletzt angelegte zuerst.
+// Abstract-Titel, Abstract und Topic stammen aus derselben Fassung wie Titel und Untertitel (REQ-162-AC4, #164).
 func (q *Queries) ListArticleSummaries(ctx context.Context, arg ListArticleSummariesParams) ([]ListArticleSummariesRow, error) {
 	rows, err := q.db.QueryContext(ctx, listArticleSummaries, arg.Lang, arg.Editorial)
 	if err != nil {
@@ -1181,10 +1191,13 @@ func (q *Queries) ListArticleSummaries(ctx context.Context, arg ListArticleSumma
 		if err := rows.Scan(
 			&i.ID,
 			&i.Status,
+			&i.TopicSlug,
 			&i.Title,
 			&i.Subtitle,
 			&i.AbstractTitle,
 			&i.Abstract,
+			&i.Topic,
+			&i.SortKey,
 		); err != nil {
 			return nil, err
 		}
@@ -1220,6 +1233,49 @@ func (q *Queries) ListArticleTexts(ctx context.Context) ([]ListArticleTextsRow, 
 	for rows.Next() {
 		var i ListArticleTextsRow
 		if err := rows.Scan(&i.ID, &i.De, &i.En); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listArticlesForAdoption = `-- name: ListArticlesForAdoption :many
+SELECT id, status, topic_slug, de, en, first_published_at FROM articles ORDER BY id
+`
+
+type ListArticlesForAdoptionRow struct {
+	ID               int64
+	Status           string
+	TopicSlug        sql.NullString
+	De               string
+	En               sql.NullString
+	FirstPublishedAt sql.NullString
+}
+
+func (q *Queries) ListArticlesForAdoption(ctx context.Context) ([]ListArticlesForAdoptionRow, error) {
+	rows, err := q.db.QueryContext(ctx, listArticlesForAdoption)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListArticlesForAdoptionRow{}
+	for rows.Next() {
+		var i ListArticlesForAdoptionRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Status,
+			&i.TopicSlug,
+			&i.De,
+			&i.En,
+			&i.FirstPublishedAt,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -2219,6 +2275,21 @@ func (q *Queries) SchedulePost(ctx context.Context, arg SchedulePostParams) (int
 	return result.RowsAffected()
 }
 
+const setArticleFirstPublished = `-- name: SetArticleFirstPublished :exec
+UPDATE articles SET first_published_at = ? WHERE id = ? AND first_published_at IS NULL
+`
+
+type SetArticleFirstPublishedParams struct {
+	FirstPublishedAt sql.NullString
+	ID               int64
+}
+
+// Ticket #164: Erstveroeffentlichung fuer Bestandsartikel, die bei Einfuehrung des Feldes veroeffentlicht waren.
+func (q *Queries) SetArticleFirstPublished(ctx context.Context, arg SetArticleFirstPublishedParams) error {
+	_, err := q.db.ExecContext(ctx, setArticleFirstPublished, arg.FirstPublishedAt, arg.ID)
+	return err
+}
+
 const setPageViewIdentity = `-- name: SetPageViewIdentity :exec
 INSERT INTO page_view_identity (id, key_id, started_at) VALUES (1, ?, ?)
 ON CONFLICT(id) DO UPDATE SET key_id = excluded.key_id, started_at = excluded.started_at
@@ -2406,18 +2477,21 @@ func (q *Queries) UnschedulePost(ctx context.Context, arg UnschedulePostParams) 
 }
 
 const updateArticle = `-- name: UpdateArticle :exec
-UPDATE articles SET status = ?, author_id = ?, de = ?, en = ?, updated = ? WHERE id = ?
+UPDATE articles SET status = ?, author_id = ?, de = ?, en = ?, updated = ?,
+  first_published_at = coalesce(first_published_at, ?) WHERE id = ?
 `
 
 type UpdateArticleParams struct {
-	Status   string
-	AuthorID int64
-	De       string
-	En       sql.NullString
-	Updated  string
-	ID       int64
+	Status           string
+	AuthorID         int64
+	De               string
+	En               sql.NullString
+	Updated          string
+	FirstPublishedAt sql.NullString
+	ID               int64
 }
 
+// Die Erstveroeffentlichung wird nur gesetzt, solange sie fehlt (REQ-164-AC1).
 func (q *Queries) UpdateArticle(ctx context.Context, arg UpdateArticleParams) error {
 	_, err := q.db.ExecContext(ctx, updateArticle,
 		arg.Status,
@@ -2425,6 +2499,7 @@ func (q *Queries) UpdateArticle(ctx context.Context, arg UpdateArticleParams) er
 		arg.De,
 		arg.En,
 		arg.Updated,
+		arg.FirstPublishedAt,
 		arg.ID,
 	)
 	return err

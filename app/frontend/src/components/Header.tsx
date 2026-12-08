@@ -212,7 +212,8 @@ function TopicsMenu({ active }: { active: boolean }) {
               </li>
             );
           })}
-          {articles.data?.map(entry => <li key={entry.id}>
+          {/* Artikel mit Themenadresse stehen oben bereits als Thema (#164). */}
+          {articles.data?.filter(entry => !entry.topicSlug).map(entry => <li key={entry.id}>
             <Link className="menu-link" to={href(lang, '/themenartikel/' + entry.id)}
               aria-current={pathname === href(lang, '/themenartikel/' + entry.id) ? 'page' : undefined}
               onClick={() => setOpen(false)}>

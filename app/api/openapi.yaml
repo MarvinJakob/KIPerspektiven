@@ -208,6 +208,7 @@ paths:
     get:
       operationId: listArticles
       summary: Veröffentlichte Themenartikel
+      description: "Alle veröffentlichten Themenartikel, auch die mit Themenadresse, die neueste Erstveröffentlichung zuerst (Ticket #164)."
       parameters:
         - $ref: '#/components/parameters/Lang'
       responses:
@@ -1618,6 +1619,10 @@ components:
         subtitle:
           type: string
           x-go-type-skip-optional-pointer: true
+        topic:
+          type: string
+          description: "Ticket #164: Artikel-Topic, die Themenzeile über der Überschrift unter „Aktuell im Fokus“; leer entfällt sie"
+          x-go-type-skip-optional-pointer: true
         abstractTitle:
           type: string
           description: "Ticket #162: Überschrift des Teasers unter „Aktuell im Fokus“; leer gilt der Titel"
@@ -1713,6 +1718,14 @@ components:
         abstract:
           type: string
           description: "Ticket #162: Abstract der gewählten Fassung, sonst leer"
+          x-go-type-skip-optional-pointer: true
+        topic:
+          type: string
+          description: "Ticket #164: Artikel-Topic der gewählten Fassung, sonst leer"
+          x-go-type-skip-optional-pointer: true
+        topicSlug:
+          type: string
+          description: "Ticket #164: Thema, unter dessen Adresse /themen/<slug> der Artikel erscheint; fehlt bei /themenartikel/<id>"
           x-go-type-skip-optional-pointer: true
         status:
           $ref: '#/components/schemas/PostStatus'
