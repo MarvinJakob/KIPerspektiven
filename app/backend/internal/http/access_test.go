@@ -25,6 +25,9 @@ func TestREQ64APIRechteJePfad(t *testing.T) {
 		{call{"PUT", "/api/admin/posts/12"}, []service.Roles{editor, both, admin}},
 		{call{"PUT", "/api/admin/posts/12/author"}, []service.Roles{editor, both, admin}},
 		{call{"GET", "/api/admin/authors"}, []service.Roles{editor, both, admin}},
+		// REQ-162-AC5: Themenartikel samt Abstract speichert nur, wer Themenartikel schreiben darf.
+		{call{"POST", "/api/admin/articles"}, []service.Roles{editor, both, admin}},
+		{call{"PUT", "/api/admin/articles/12"}, []service.Roles{editor, both, admin}},
 		{call{"GET", "/api/admin/statistics/page-views"}, []service.Roles{marketing, both, admin}},
 		{call{"GET", "/api/admin/statistics/readiness-results"}, []service.Roles{marketing, both, admin}},
 		{call{"GET", "/api/admin/contact-messages"}, []service.Roles{marketing, both, admin}},
