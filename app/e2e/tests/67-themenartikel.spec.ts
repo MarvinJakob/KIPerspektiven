@@ -233,3 +233,58 @@ test.describe('Redaktionsoberfläche', () => {
     } finally { await editor.send('DELETE',api+'/'+id); }
   });
 });
+
+// Anforderung #167 (REQ-167-AC8): Sprunglinks (#18) und sprachpassende Grafiken (#18, #19) sind Regeln jedes
+// Themenartikels. Geprüft werden sie an einem hier angelegten Artikel, unabhängig von Wortlaut, Datum und Grafiken
+// der Artikel „Vibe Coding“ und „KI in der Softwareentwicklung“.
+test('REQ-167-AC8 REQ-18-AC2 REQ-18-AC3 REQ-19-AC3: Sprunglinks der Übersicht erreichen und fokussieren den Abschnitt; jede Sprachfassung liefert ihre eigene Grafik mit Alternativtext', async ({ editor, page, request }) => {
+  const upload = async (rgb: [number, number, number]) => {
+    const res = await editor.upload(api + '/media', { name: 'grafik.png', mimeType: 'image/png', buffer: pngImage(48, 32, rgb) });
+    expect(res.status()).toBe(200);
+    return ((await res.json()) as { src: string }).src;
+  };
+  const tag = uid();
+  const image = {
+    de: { src: await upload([220, 110, 20]), alt: 'Grafik der deutschen Fassung ' + tag },
+    en: { src: await upload([20, 90, 200]), alt: 'Diagram of the English version ' + tag },
+  };
+  // Drei Abschnitte mit so viel Text, dass der letzte beim Öffnen außerhalb des Fensters liegt.
+  const long = 'Ein Absatz mit genug Text, damit der Abschnitt mehrere Zeilen füllt. '.repeat(12);
+  const sections = ['Erster Abschnitt', 'Zweiter Abschnitt', 'Dritter Abschnitt'].map((text, i) => ({
+    kind: 'section', eyebrow: 'Teil ' + (i + 1), text, blocks: [{ kind: 'paragraph', text: long }, { kind: 'paragraph', text: long }],
+  }));
+  const version = (lang: 'de' | 'en') => ({
+    title: (lang === 'de' ? 'Sprungziele ' : 'Jump targets ') + tag,
+    blocks: [{ kind: 'paragraph', text: 'Einleitung' }, { kind: 'outline' }, { kind: 'image', ...image[lang] }, ...sections],
+  });
+  const created = await editor.send('POST', api, { de: version('de'), en: version('en'), status: 'published' });
+  expect(created.status(), await created.text()).toBe(201);
+  const { id } = (await created.json()) as { id: number };
+  try {
+    await page.goto('/de/themenartikel/' + id);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Sprungziele ' + tag);
+    // Abschnitte ohne eigenes Sprungziel heißen teil-1 bis teil-3; letzter und erster stehen für alle.
+    await expect(page.locator('#teil-3-title'), 'Voraussetzung: letzter Abschnitt liegt außerhalb des Fensters').not.toBeInViewport();
+    for (const n of [3, 1]) {
+      await page.locator('a[href="#teil-' + n + '"]').click();
+      await expect(page.locator('#teil-' + n), 'Abschnitt ' + n).toBeFocused();
+      await expect(page.locator('#teil-' + n + '-title')).toBeInViewport();
+    }
+
+    for (const lang of ['de', 'en'] as const) {
+      await page.goto('/' + lang + '/themenartikel/' + id);
+      const img = page.getByRole('img', { name: image[lang].alt });
+      await img.scrollIntoViewIfNeeded();
+      await expect.poll(() => img.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0), lang + ': Grafik ist geladen').toBe(true);
+      expect(await img.getAttribute('src'), lang + ': Grafik der eigenen Fassung').toBe(image[lang].src);
+      const res = await request.get(image[lang].src);
+      expect(res.status()).toBe(200);
+      expect(res.headers()['content-type']).toMatch(/^image\//);
+      const otherLang = lang === 'de' ? 'en' : 'de';
+      await expect(page.getByRole('img', { name: image[otherLang].alt }), lang + ': keine Grafik der anderen Fassung').toHaveCount(0);
+    }
+    expect(image.de.src).not.toBe(image.en.src);
+  } finally {
+    await editor.send('DELETE', api + '/' + id);
+  }
+});

@@ -6,7 +6,7 @@ import { planPhases, projectFiles } from './e2e-phases.mjs';
 
 const projects = [
   { name: 'setup', files: ['../support/auth.setup.ts'] },
-  { name: 'akzeptanz', files: ['06-passwort-maskieren.spec.ts', '54-footer.spec.ts'] },
+  { name: 'akzeptanz', files: ['103-seitenleiste.spec.ts', '54-footer.spec.ts'] },
   { name: 'statistik', files: ['26-statistik.spec.ts'] },
 ];
 

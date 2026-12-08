@@ -1,5 +1,5 @@
 // Abdeckung (Testauswahl im Merge Gate, #55): app/frontend-redaktion/src/pages/Users.tsx
-import { ACCOUNTS, AUTH, expect, test, uid, type Session } from '../support/fixtures';
+import { ACCOUNTS, expect, test, uid, type Session } from '../support/fixtures';
 
 // Anforderung #28: Redaktionsbenutzer als Administrator verwalten.
 interface User {
@@ -46,29 +46,5 @@ test('REQ-28-AC4 REQ-28-AC5: Deaktivieren beendet Sitzungen und sperrt die Anmel
   expect((await login(email, PASSWORD)).status).toBe(200);
 });
 
-test.describe('Oberfläche als Admin', () => {
-  test.use({ storageState: AUTH.admin });
-
-  test('REQ-28-AC1 REQ-28-AC2: Übersicht zeigt Konten; neues Konto wird aktiv mit Rolle Redaktion angelegt und kann sich anmelden', async ({ page, login }) => {
-    const email = newEmail();
-    await page.goto('/redaktion/benutzer');
-    const adminRow = page.getByRole('row').filter({ hasText: ACCOUNTS.admin.email });
-    await expect(adminRow).toContainText('Admin');
-    await expect(adminRow).toContainText('Aktiv');
-    await expect(adminRow.getByRole('button')).toHaveCount(0); // REQ-28-AC6: keine eigene Deaktivierung
-
-    await page.getByLabel('E-Mail-Adresse').fill(email);
-    await page.getByLabel('Startpasswort').fill(PASSWORD);
-    // Seit #64 wählt der Admin die Rollen ausdrücklich (REQ-64-AC1).
-    await page.getByRole('group', { name: 'Rollen', exact: true }).getByLabel('Redakteur').check();
-    await page.getByRole('button', { name: 'Konto anlegen' }).click();
-    await expect(page.getByRole('status')).toContainText(`Konto ${email} angelegt.`);
-    const row = page.getByRole('row').filter({ hasText: email });
-    await expect(row.getByRole('checkbox', { name: `${email}: Redakteur` })).toBeChecked();
-    await expect(row).toContainText('Aktiv');
-
-    const res = await login(email, PASSWORD);
-    expect(res.status).toBe(200);
-    expect(res.session!.me.roles).toEqual(['editor']);
-  });
-});
+// Die Oberfläche der Benutzerverwaltung (REQ-28-AC1, -AC2, -AC6: Übersicht, Konto anlegen, keine eigene Deaktivierung)
+// prüft seit #167 der Test „Oberfläche als Admin“ in 64-rollen-profile.spec.ts zusammen mit den Rollen.

@@ -136,3 +136,41 @@ func TestREQ84AC4GeaenderterTerminGiltUndAufgehobenerTerminBleibtUnveroeffentlic
 		t.Errorf("aufgehobener Beitrag: Status %q, Datum %v; erwartet unveröffentlicht", p.Status, p.PublishedAt)
 	}
 }
+
+// REQ-167-AC6 (Ticket #167): Löschen entfernt einen veröffentlichten Beitrag aus der Redaktion und öffentlich.
+// Die Oberfläche mit Rückfrage prüft app/e2e/tests/21-redaktion-beitraege.spec.ts.
+func TestREQ167AC6GeloeschterBeitragIstOeffentlichNichtMehrErreichbar(t *testing.T) {
+	ctx := context.Background()
+	e, _ := newEditorialTest(t, time.Date(2030, 1, 17, 9, 0, 0, 0, time.UTC))
+	public := NewPublic(e.q)
+	kept := createDraft(t, e, "Bleibt")
+	deleted := createDraft(t, e, "Wird gelöscht")
+	for _, p := range []EditorPost{kept, deleted} {
+		if _, err := e.Publish(ctx, p.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := public.Post(ctx, deleted.Slug, DE); err != nil {
+		t.Fatalf("Voraussetzung: veröffentlichter Beitrag ist öffentlich erreichbar: %v", err)
+	}
+
+	if _, err := e.Delete(ctx, deleted.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := public.Post(ctx, deleted.Slug, DE); !errors.Is(err, ErrNotFound) {
+		t.Errorf("gelöschter Beitrag öffentlich: Fehler %v, erwartet ErrNotFound", err)
+	}
+	if _, err := e.Post(ctx, deleted.ID); !errors.Is(err, ErrNotFound) {
+		t.Errorf("gelöschter Beitrag in der Redaktion: Fehler %v, erwartet ErrNotFound", err)
+	}
+	posts, err := public.Posts(ctx, DE)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(posts) != 1 || posts[0].Slug != kept.Slug {
+		t.Errorf("öffentliche Übersicht nach dem Löschen: %+v, erwartet nur %q", posts, kept.Slug)
+	}
+	if _, err := e.Delete(ctx, deleted.ID); !errors.Is(err, ErrNotFound) {
+		t.Errorf("erneutes Löschen: Fehler %v, erwartet ErrNotFound", err)
+	}
+}

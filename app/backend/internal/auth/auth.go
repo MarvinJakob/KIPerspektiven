@@ -163,6 +163,15 @@ func NewLimiter(max int, w time.Duration) *Limiter {
 	return &Limiter{max: max, window: w, now: time.Now, keys: map[string]*attempts{}}
 }
 
+// WithClock ersetzt die Uhr des Limiters. Tests steuern damit den Ablauf des Zeitfensters; im Betrieb gilt
+// die Systemuhr aus NewLimiter.
+func (l *Limiter) WithClock(now func() time.Time) *Limiter {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.now = now
+	return l
+}
+
 // Reserve lässt einen Versuch für key zu und reserviert ihn, wenn gezählte Ereignisse und laufende Versuche
 // zusammen unter max liegen. Andernfalls ist ok false und es wurde nichts reserviert.
 //

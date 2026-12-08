@@ -54,6 +54,28 @@ test.describe('angemeldet in der Oberfläche', () => {
     await expect(preview).toBeVisible();
     await expect.poll(() => preview.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(0);
   });
+
+  // Anforderung #167: Bis dahin lief das Löschen nur als Aufräumschritt ohne Zusicherung.
+  test('REQ-167-AC6: veröffentlichten Beitrag in der Beitragsliste löschen; erst nach der Rückfrage fehlt er in der Liste und öffentlich', async ({ page, request, posts, editor }) => {
+    const tag = uid();
+    const title = `Testbeitrag ${tag}`;
+    const post = await posts.create({ texts: [fullText('de', tag)] });
+    await posts.publish(post.id);
+    const publicPage = `/de/blog/${post.slug}`;
+    expect((await request.get(publicPage)).status(), 'Voraussetzung: Beitrag ist öffentlich').toBe(200);
+
+    await page.goto('/redaktion');
+    const row = page.getByRole('row').filter({ hasText: title });
+    await row.getByRole('button', { name: `„${title}“ löschen`, exact: true }).click();
+    // Die Rückfrage allein löscht nichts.
+    await expect(row.getByText('Endgültig löschen?')).toBeVisible();
+    expect((await request.get(publicPage)).status(), 'vor der Bestätigung').toBe(200);
+
+    await row.getByRole('button', { name: `„${title}“ endgültig löschen`, exact: true }).click();
+    await expect(row, 'Beitrag fehlt in der Liste').toHaveCount(0);
+    expect((await request.get(publicPage)).status(), 'öffentliche Adresse nach dem Löschen').toBe(404);
+    expect((await editor.get(`/api/admin/posts/${post.id}`)).status(), 'Beitrag in der Redaktion').toBe(404);
+  });
 });
 
 test('REQ-21-AC3: Sprachfassungen bleiben getrennt, Kürzel entstehen aus dem Titel und Kollisionen werden aufgelöst', async ({ editor, posts }) => {
