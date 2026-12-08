@@ -107,3 +107,31 @@ func TestRenderSeparatesTabAndSocialTitle(t *testing.T) {
 		t.Errorf("REQ-108-AC3: HTML enthält %d <title>-Elemente, erwartet 1", n)
 	}
 }
+
+// Anforderung #108: Beitrag und Themenseite tragen ihren Inhaltstitel im Tab-Titel (REQ-108-AC1, REQ-108-AC3).
+// Seit #167 prüft diese Ebene die Regel; im Browser läuft nur noch der Seiten- und Sprachwechsel
+// (app/e2e/tests/108-browsertitel.spec.ts).
+func TestREQ108AC1InhaltstitelVonBeitragUndThema(t *testing.T) {
+	s := &Site{baseURL: "https://example.test"}
+	post := s.postMeta(service.Post{PostSummary: service.PostSummary{Slug: "ein-beitrag", Lang: service.EN, Title: "Test post 42"}})
+	topic := s.topicMeta(service.TopicDetail{Topic: service.Topic{TopicRef: service.TopicRef{Slug: "vibe-coding", Lang: service.DE, Title: "Vibe Coding"}}})
+	for _, c := range []struct {
+		what string
+		m    Meta
+		want string
+	}{
+		{"Beitrag", post, "KI Perspektiven Test post 42"},
+		{"Themenseite", topic, "KI Perspektiven Vibe Coding"},
+	} {
+		if c.m.Title != c.want {
+			t.Errorf("REQ-108-AC1: Tab-Titel %s = %q, erwartet %q", c.what, c.m.Title, c.want)
+		}
+		out, err := render([]byte(fallbackIndex), c.m)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if html := string(out); strings.Count(html, "<title>") != 1 || !strings.Contains(html, "<title>"+c.want+"</title>") {
+			t.Errorf("REQ-108-AC3: HTML der %s enthält nicht genau ein <title>%s</title>:\n%s", c.what, c.want, html)
+		}
+	}
+}

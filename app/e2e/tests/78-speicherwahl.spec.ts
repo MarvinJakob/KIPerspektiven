@@ -1,9 +1,14 @@
-// Abdeckung (Testauswahl im Merge Gate, #55): app/frontend/src/components/CookieSettings.tsx app/frontend/src/components/consentTexts.ts
+// Abdeckung (Testauswahl im Merge Gate, #55): app/frontend/src/components/CookieSettings.tsx app/frontend/src/components/consentTexts.ts app/frontend/src/lib/theme.ts app/frontend/src/lib/lang.ts app/frontend-redaktion/src/lib/theme.ts
 import type { Page } from '@playwright/test';
 import { expect, test } from '../support/fixtures';
 
 // Anforderung #78: Speicherwahl im Cookie-Dialog verständlich beschriften.
 // Sollwerte aus der Spezifikation im Ticket #78.
+// Seit #167 prüft allein REQ-78-AC3, dass die gespeicherte Wahl mit Einwilligung wiederhergestellt wird: Sprache und
+// Darstellung beim Einstieg über / (bisher auch REQ-24-AC4) und die Darstellung in der Redaktion (bisher REQ-16-AC3).
+const STORED = { lang: 'ki-perspektiven.lang', theme: 'ki-perspektiven.theme' } as const;
+const stored = (page: Page) =>
+  page.evaluate((keys) => ({ lang: localStorage.getItem(keys.lang), theme: localStorage.getItem(keys.theme) }), STORED);
 const SOLL = {
   de: {
     open: 'Cookie-Einstellungen',
@@ -37,7 +42,7 @@ async function openDialog(page: Page, lang: 'de' | 'en') {
 // Beide Abläufe mit Browsersprache Deutsch.
 const lang = 'de';
 
-test(`REQ-78-AC3: „merken“ bestätigt die Speicherung und / übernimmt Sprache und Darstellung`, async ({ page }) => {
+test(`REQ-78-AC3 REQ-24-AC4 REQ-16-AC3: „merken“ bestätigt die Speicherung; / übernimmt Sprache und Darstellung, die Redaktion die Darstellung`, async ({ page }) => {
   const s = SOLL[lang];
   // Die Sprache wird nur bei ausdrücklicher Wahl gespeichert (REQ-24). Deshalb die jeweils
   // andere Sprache als die Browsersprache wählen, damit / nur mit gespeicherter Wahl dorthin führt.
@@ -56,6 +61,11 @@ test(`REQ-78-AC3: „merken“ bestätigt die Speicherung und / übernimmt Sprac
   await page.goto('/');
   await expect(page).toHaveURL(new RegExp(`/${other.lang}/?$`));
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+
+  // REQ-16-AC3: Die gespeicherte Darstellung gilt auch in der Redaktion.
+  await page.goto('/redaktion/anmelden');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await expect(page.getByRole('button', { name: 'Dunkle Darstellung' })).toHaveAttribute('aria-pressed', 'true');
 });
 
 test(`REQ-78-AC4: „nur für diesen Besuch“ bestätigt den Verzicht und / stellt nichts wieder her`, async ({ page }) => {
@@ -67,9 +77,8 @@ test(`REQ-78-AC4: „nur für diesen Besuch“ bestätigt den Verzicht und / ste
   await page.getByRole('button', { name: 'English' }).click();
   await expect(page).toHaveURL(/\/en\/?$/);
   await page.getByRole('button', { name: 'Dark mode' }).click();
-  await page.goto('/');
-  await expect(page).toHaveURL(/\/en\/?$/);
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  // Dass / diese Wahl wiederherstellt, prüft REQ-78-AC3; hier genügt, dass sie gespeichert ist.
+  await expect.poll(() => stored(page)).toEqual({ lang: 'en', theme: 'dark' });
 
   const s = SOLL[lang];
   await page.goto(`/${lang}`);

@@ -1,71 +1,12 @@
-// Abdeckung (Testauswahl im Merge Gate, #55): app/frontend/src/lib/page.ts app/frontend/src/pages/Home.tsx app/frontend/src/pages/Blog.tsx app/frontend/src/pages/Contact.tsx app/frontend/src/pages/Post.tsx app/frontend/src/pages/Profile.tsx app/frontend/src/pages/Legal.tsx app/frontend/src/pages/Topic.tsx app/frontend/src/pages/NotFound.tsx
-import type { Page } from '@playwright/test';
-import { expect, fullText, test, uid } from '../support/fixtures';
+// Abdeckung (Testauswahl im Merge Gate, #55): app/frontend/src/lib/page.ts app/frontend/src/pages/Home.tsx app/frontend/src/pages/Blog.tsx app/frontend/src/pages/Contact.tsx app/frontend/src/pages/Profile.tsx
+import { expect, test } from '../support/fixtures';
 
 // Anforderung #108: Der Browser-Tab beginnt mit „KI Perspektiven“, danach folgt der Seitenname.
 // Sollwerte aus Ticket #108 (Akzeptanzkriterien und Tabelle „Seitennamen“ der Spezifikation).
-// Ladezustände, Fehlerseite und Social-Media-Titel prüfen die Unit-Tests app/frontend/src/lib/page.test.tsx und
-// app/backend/internal/web/meta_test.go.
+// Seit #167 läuft im Browser nur noch der interne Seiten- und Sprachwechsel. Die Titel je Seite beim Direktaufruf,
+// die Inhaltstitel von Beitrag und Themenseite, Ladezustände, Fehlerseite und Social-Media-Titel prüfen die Unit-Tests
+// app/backend/internal/web/meta_test.go und app/frontend/src/lib/page.test.tsx.
 const SITE = 'KI Perspektiven';
-
-/** Seitenname je Adresse; `''` steht für die Startseite ohne Seitennamen. Englische Namen: lib/page.test.tsx. */
-const PAGES: { path: string; ac: string; name: string }[] = [
-  { path: '', ac: 'REQ-108-AC2', name: '' },
-  { path: '/blog', ac: 'REQ-108-AC1', name: 'News' },
-  { path: '/kontakt', ac: 'REQ-108-AC1', name: 'Kontakt' },
-  { path: '/profil', ac: 'REQ-108-AC1', name: 'Profil' },
-  { path: '/themen/ai-audit', ac: 'REQ-108-AC1', name: 'KI Readiness' },
-  { path: '/impressum', ac: 'REQ-108-AC1', name: 'Impressum' },
-  { path: '/datenschutz', ac: 'REQ-108-AC1', name: 'Datenschutz' },
-];
-
-const tab = (name: string) => (name ? `${SITE} ${name}` : SITE);
-
-/** Titel im ausgelieferten HTML, unverändert und ohne die Leerraumbereinigung des Browsers. */
-async function htmlTitle(page: Page, url: string, status = 200) {
-  const res = await page.request.get(url);
-  expect(res.status(), url).toBe(status);
-  const titles = [...(await res.text()).matchAll(/<title>([^<]*)<\/title>/g)].map((m) => m[1]);
-  expect(titles, `genau ein <title> in ${url}`).toHaveLength(1);
-  return titles[0];
-}
-
-test('REQ-108-AC1 REQ-108-AC2 REQ-108-AC3: Direktaufruf zeigt „KI Perspektiven <Seitenname>“ in HTML und Tab', async ({ page }) => {
-  for (const p of PAGES) {
-    const url = `/de${p.path}`;
-    const soll = tab(p.name);
-    expect(await htmlTitle(page, url), `${p.ac}, REQ-108-AC3: <title> im HTML von ${url}`).toBe(soll);
-    await page.goto(url);
-    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-    await expect(page, `${p.ac}: Tab-Titel von ${url} nach dem Laden`).toHaveTitle(soll);
-  }
-});
-
-test('REQ-108-AC1 REQ-108-AC3: Beitrag und Themenseite zeigen ihren Inhaltstitel, im HTML wie im Tab', async ({ page, posts }) => {
-  const tag = uid();
-  const post = await posts.create({ texts: [fullText('de', tag), fullText('en', tag)] });
-  await posts.publish(post.id);
-
-  for (const [lang, title] of [['de', `Testbeitrag ${tag}`], ['en', `Test post ${tag}`]] as const) {
-    const url = `/${lang}/blog/${post.slug}`;
-    const soll = `KI Perspektiven ${title}`;
-    expect(await htmlTitle(page, url), `<title> im HTML von ${url}`).toBe(soll);
-    await page.goto(url);
-    await expect(page.getByRole('heading', { level: 1 })).toContainText(tag);
-    await expect(page, `Tab-Titel von ${url}`).toHaveTitle(soll);
-  }
-
-  // Themenseite: Inhaltstitel aus der API, unabhängig vom Seitentitel gelesen.
-  for (const lang of ['de', 'en'] as const) {
-    const topic = (await (await page.request.get(`/api/topics/vibe-coding?lang=${lang}`)).json()) as { title: string };
-    expect(topic.title.trim(), 'Thementitel aus der API').not.toBe('');
-    const soll = `KI Perspektiven ${topic.title}`;
-    expect(await htmlTitle(page, `/${lang}/themen/vibe-coding`)).toBe(soll);
-    await page.goto(`/${lang}/themen/vibe-coding`);
-    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-    await expect(page).toHaveTitle(soll);
-  }
-});
 
 test('REQ-108-AC3: interner Seiten- und Sprachwechsel zeigt den Titel der Zielseite in der gewählten Sprache', async ({ page }) => {
   await page.goto('/de/blog');

@@ -4,16 +4,10 @@ import { expect, test } from '../support/fixtures';
 
 // Anforderung #24: Öffentliche Webseite zwischen Deutsch und Englisch umstellen.
 // REQ-24-AC5 (fehlende Übersetzungen) prüfen 20-blog.spec.ts (Beitrag) und 23-readiness.spec.ts (Readiness-Inhalte).
-const LANG_KEY = 'ki-perspektiven.lang';
+// REQ-24-AC4 (gespeicherte Wahl mit Einwilligung beim Einstieg über /) prüft seit #167 allein REQ-78-AC3 in
+// 78-speicherwahl.spec.ts.
 const browserLanguages = (page: Page, langs: string[]) =>
   page.addInitScript((l) => Object.defineProperty(navigator, 'languages', { get: () => l }), langs);
-
-async function chooseCookies(page: Page, option: string) {
-  await page.getByRole('button', { name: /Cookie-Einstellungen|Cookie settings/ }).click();
-  const dialog = page.getByRole('dialog');
-  await dialog.getByRole('button', { name: option }).click();
-  await dialog.getByRole('button', { name: /Schließen|Close/ }).click();
-}
 
 test('REQ-24-AC1: das Präfix /en bestimmt die Sprache bei deutscher Browsersprache', async ({ page }) => {
   await page.goto('/en/blog');
@@ -46,14 +40,4 @@ test('REQ-24-AC3: erste unterstützte Browsersprache, sonst Deutsch', async ({ p
   await browserLanguages(other, ['fr-FR', 'es-ES']);
   await other.goto('/');
   await expect(other).toHaveURL(/\/de\/?$/);
-});
-
-test('REQ-24-AC3 REQ-24-AC4: mit Einwilligung gilt die gespeicherte Wahl beim Einstieg über /', async ({ page }) => {
-  await page.goto('/de');
-  await chooseCookies(page, 'Sprache und Darstellung merken');
-  await page.getByRole('button', { name: 'English' }).click();
-  await expect(page).toHaveURL(/\/en\/?$/);
-  expect(await page.evaluate((k) => localStorage.getItem(k), LANG_KEY)).toBe('en');
-  await page.goto('/'); // Browsersprache ist Deutsch
-  await expect(page).toHaveURL(/\/en\/?$/);
 });

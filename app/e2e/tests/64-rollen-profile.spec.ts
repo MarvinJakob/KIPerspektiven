@@ -157,7 +157,9 @@ test.describe('Oberfläche als Redakteur', () => {
 test.describe('Oberfläche als Admin', () => {
   test.use({ storageState: AUTH.admin });
 
-  test('REQ-64-AC1 REQ-64-AC3: Konto mit Rollen anlegen und Rollen in der Liste ändern; eigene Admin-Rolle nicht abwählbar', async ({ page, admin }) => {
+  // Seit #167 der einzige Test, der ein Konto in der Oberfläche anlegt; er übernimmt REQ-28-AC1, -AC2 und -AC6 aus
+  // 28-benutzer.spec.ts.
+  test('REQ-64-AC1 REQ-64-AC3 REQ-28-AC1 REQ-28-AC2 REQ-28-AC6: Konto mit Rollen anlegen, damit anmelden und Rollen in der Liste ändern; eigene Admin-Rolle nicht abwählbar, keine eigene Deaktivierung', async ({ page, admin, login }) => {
     const email = newEmail();
     await page.goto('/redaktion/benutzer');
     expect(await navLinks(page)).toEqual(NAV);
@@ -174,12 +176,22 @@ test.describe('Oberfläche als Admin', () => {
     await expect(row.getByRole('checkbox', { name: `${email}: Redakteur` })).toBeChecked();
     await expect(row.getByRole('checkbox', { name: `${email}: Marketing` })).toBeChecked();
     await expect(row.getByRole('checkbox', { name: `${email}: Admin` })).not.toBeChecked();
+    await expect(row).toContainText('Aktiv');
+    // REQ-28-AC2: Das neue Konto kann sich mit dem Startpasswort anmelden und trägt die gewählten Rollen.
+    const signedIn = await login(email, PASSWORD);
+    expect(signedIn.status).toBe(200);
+    expect([...signedIn.session!.me.roles].sort()).toEqual(['editor', 'marketing']);
 
     await row.getByRole('checkbox', { name: `${email}: Redakteur` }).uncheck();
     await expect(page.getByRole('status')).toContainText(`Rollen von ${email} gespeichert.`);
     expect((await users(admin)).find((u) => u.email === email)?.roles).toEqual(['marketing']);
 
+    // REQ-28-AC1, REQ-28-AC6: Die Übersicht zeigt das eigene Konto als aktiven Admin ohne Schaltfläche zum Deaktivieren.
     const own = page.getByRole('row').filter({ hasText: ACCOUNTS.admin.email });
+    await expect(own).toContainText('Admin');
+    await expect(own).toContainText('Aktiv');
+    await expect(own.getByRole('button')).toHaveCount(0);
+    await expect(row.getByRole('button'), 'andere Konten lassen sich deaktivieren').not.toHaveCount(0);
     await expect(own.getByRole('checkbox', { name: `${ACCOUNTS.admin.email}: Admin` })).toBeChecked();
     await expect(own.getByRole('checkbox', { name: `${ACCOUNTS.admin.email}: Admin` })).toBeDisabled();
   });

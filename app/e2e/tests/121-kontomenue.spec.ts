@@ -11,6 +11,8 @@ import { ACCOUNTS, AUTH, expect, test } from '../support/fixtures';
 // anderen Menüs prüft app/frontend/src/components/AccountMenu.test.tsx, die Startseite je Rolle
 // app/backend/internal/web/editorial_direct_test.go. Lage und Fläche des Menüs je Breite und Farbschema wurden bei
 // der Umsetzung einmalig nachgewiesen (Tickets #121 und #130).
+// Anforderung #167 ergänzt den Anmeldetest um die Anmeldung mit falschem Passwort (REQ-167-AC1) und das Abmelden
+// (REQ-167-AC3). Die Sperre nach Fehlversuchen prüfen die Go-Tests in app/backend/internal/http/auth_test.go.
 
 const TEXT = {
   account: 'Anmeldung für die Redaktion',
@@ -21,6 +23,9 @@ const TEXT = {
 
 /** Bis #130 Hinweis im Kontomenü; steht seitdem nur noch als Einleitung auf der Anmeldeseite (REQ-130-AC5). */
 const SIGN_IN_INTRO = 'Der Zugang ist Mitgliedern der Redaktion vorbehalten. Konten richtet die Administration ein.';
+
+/** Meldung des Backends bei falschen Zugangsdaten (app/api/openapi.yaml); die Anmeldeseite ergänzt einen Hinweis. */
+const WRONG_CREDENTIALS = 'E-Mail-Adresse oder Passwort ist falsch, oder das Konto ist deaktiviert.';
 
 /** Startseite der Redaktion für Redakteure (Rollentabelle aus #64). */
 const EDITOR_START = /\/redaktion$/;
@@ -109,7 +114,7 @@ test('REQ-130-AC1 REQ-121-AC1 REQ-121-AC3 REQ-121-AC6: Kontosymbol öffnet das M
   expect(await sessionCookie(context), 'kein Sitzungscookie').toBeUndefined();
 });
 
-test('REQ-130-AC5 REQ-121-AC4 REQ-121-AC9 REQ-109-AC4: „Anmelden“ führt im selben Tab zur Anmeldeseite mit unverändertem Einleitungstext und von dort zur Startseite der Rolle; es gibt keinen Anmeldedialog', async ({ page, context }) => {
+test('REQ-130-AC5 REQ-121-AC4 REQ-121-AC9 REQ-109-AC4 REQ-167-AC1 REQ-167-AC3: „Anmelden“ führt im selben Tab zur Anmeldeseite; ein falsches Passwort wird abgewiesen, das richtige führt zur Startseite der Rolle, „Abmelden“ beendet die Sitzung', async ({ page, context, playwright, baseURL, ip }) => {
   // REQ-109-AC4, REQ-121-AC9: Direktaufruf ohne Sitzung zeigt die eigenständige Anmeldeseite
   await page.goto('/redaktion');
   await expect(page).toHaveURL(SIGN_IN);
@@ -134,11 +139,37 @@ test('REQ-130-AC5 REQ-121-AC4 REQ-121-AC9 REQ-109-AC4: „Anmelden“ führt im 
   await expect(page.locator('h1 + p'), 'Einleitung der Anmeldeseite').toHaveText(SIGN_IN_INTRO);
   expect(await sessionCookie(context), 'der Weg zur Anmeldeseite setzt kein Sitzungscookie').toBeUndefined();
 
+  // REQ-167-AC1: richtige E-Mail-Adresse mit falschem Passwort
+  const submit = () => page.getByRole('button', { name: 'Anmelden' }).click();
   await page.getByLabel('E-Mail-Adresse').fill(ACCOUNTS.editor.email);
+  await page.getByLabel('Passwort', { exact: true }).fill(`${ACCOUNTS.editor.password}-falsch`);
+  expect(await submitLogin(page, submit), 'Anmeldung mit falschem Passwort').toBe(401);
+  await expect(page.getByRole('alert')).toContainText(WRONG_CREDENTIALS);
+  await expect(page, 'die Anmeldeseite bleibt geöffnet').toHaveURL(SIGN_IN);
+  await expect(page.getByRole('heading', { level: 1, name: 'Anmelden' })).toBeVisible();
+  expect((await page.request.get('/api/auth/me')).status(), 'nach dem Fehlversuch besteht keine Sitzung').toBe(401);
+
   await page.getByLabel('Passwort', { exact: true }).fill(ACCOUNTS.editor.password);
-  expect(await submitLogin(page, () => page.getByRole('button', { name: 'Anmelden' }).click())).toBe(200);
+  expect(await submitLogin(page, submit)).toBe(200);
   await expect(page).toHaveURL(EDITOR_START);
   expect((await page.request.get('/api/admin/posts')).status(), 'Redaktionsfunktion ist nach der Anmeldung nutzbar').toBe(200);
+
+  // REQ-167-AC3: „Abmelden“ führt zur Anmeldeseite. Die bisherige Sitzung gilt auch dann nicht mehr, wenn ihr
+  // Cookie erneut gesendet wird: Der Browser hat es gelöscht, deshalb sendet es ein eigener Kontext.
+  const session = (await sessionCookie(context))!;
+  expect(session, 'Sitzungscookie nach der Anmeldung').toBeDefined();
+  await page.getByRole('button', { name: 'Abmelden' }).click();
+  await expect(page).toHaveURL(SIGN_IN);
+  await expect(page.getByRole('heading', { level: 1, name: 'Anmelden' })).toBeVisible();
+  expect(await sessionCookie(context), 'der Browser hat das Sitzungscookie gelöscht').toBeUndefined();
+  const previous = await playwright.request.newContext({ baseURL, storageState: { cookies: [session], origins: [] }, extraHTTPHeaders: { 'X-Forwarded-For': ip } });
+  try {
+    for (const path of ['/api/auth/me', '/api/admin/posts']) {
+      expect((await previous.get(path)).status(), `bisherige Sitzung bei ${path}`).toBe(401);
+    }
+  } finally {
+    await previous.dispose();
+  }
 });
 
 test.describe('mit Redaktionssitzung', () => {
