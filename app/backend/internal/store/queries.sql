@@ -324,10 +324,13 @@ WHERE a.id = ? AND a.status = 'published';
 SELECT id FROM articles WHERE topic_slug = ? AND status = 'published';
 
 -- Oeffentlich ohne Artikel mit Themenadresse: Sie sind ueber ihr Thema erreichbar (REQ-136-AC4).
+-- Abstract-Titel und Abstract stammen aus derselben Fassung wie Titel und Untertitel (REQ-162-AC4).
 -- name: ListArticleSummaries :many
 SELECT id, status,
   CAST(json_extract(CASE WHEN @lang = 'en' AND en IS NOT NULL THEN en ELSE de END, '$.title') AS TEXT) AS title,
-  CAST(coalesce(json_extract(CASE WHEN @lang = 'en' AND en IS NOT NULL THEN en ELSE de END, '$.subtitle'), '') AS TEXT) AS subtitle
+  CAST(coalesce(json_extract(CASE WHEN @lang = 'en' AND en IS NOT NULL THEN en ELSE de END, '$.subtitle'), '') AS TEXT) AS subtitle,
+  CAST(coalesce(json_extract(CASE WHEN @lang = 'en' AND en IS NOT NULL THEN en ELSE de END, '$.abstractTitle'), '') AS TEXT) AS abstract_title,
+  CAST(coalesce(json_extract(CASE WHEN @lang = 'en' AND en IS NOT NULL THEN en ELSE de END, '$.abstract'), '') AS TEXT) AS abstract
 FROM articles WHERE @editorial OR (status = 'published' AND topic_slug IS NULL)
 ORDER BY id DESC;
 

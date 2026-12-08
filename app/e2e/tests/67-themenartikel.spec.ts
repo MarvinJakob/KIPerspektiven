@@ -1,4 +1,4 @@
-// Abdeckung: app/frontend-redaktion/src/pages/Articles.tsx app/frontend/src/components/ArticleBlocks.tsx app/frontend/src/components/ArticleView.tsx app/backend/internal/service/articles.go
+// Abdeckung: app/frontend-redaktion/src/pages/Articles.tsx app/frontend/src/components/ArticleBlocks.tsx app/frontend/src/components/ArticleView.tsx app/backend/internal/service/articles.go app/frontend/src/pages/Home.tsx
 import { AUTH, expect, pngImage, test, uid } from '../support/fixtures';
 
 const api = '/api/admin/articles';
@@ -34,6 +34,10 @@ test('REQ-67-AC5–AC9/AC11/AC12: Inhalt und Sprachfassung bleiben erhalten, öf
     expect((await editor.send('PUT', path, { de, status: 'published' })).ok()).toBe(true);
     expect((await (await editor.get(path)).json()).de).toEqual(de);
     await checkDiscovery(true);
+    // REQ-162-AC3: Ohne Abstract-Felder zeigt der Fokus-Eintrag weiterhin Artikeltitel und Untertitel.
+    const entry = page.locator('#themen-liste > li').filter({ has: page.locator('a[href="' + url + '"]') });
+    await expect(entry.getByRole('link')).toHaveText(title);
+    await expect(entry.locator('.home-topic-copy > p')).toHaveText('Unterzeile');
     await page.locator('#themen').getByRole('link', { name: title }).click();
     await expect(page.getByRole('heading', { level:1 })).toHaveText(title);
     await expect(page.locator('article')).toContainText('Unterzeile');
@@ -59,7 +63,11 @@ test('REQ-67-AC5–AC9/AC11/AC12: Inhalt und Sprachfassung bleiben erhalten, öf
   } finally { await editor.send('DELETE', path); }
 });
 
-test('REQ-67-AC10: direkte Aktionen ohne Sitzung gesperrt', async ({ request }) => {
+test('REQ-67-AC10, REQ-162-AC5: direkte Aktionen ohne Sitzung gesperrt, Speichern ohne Schreibrecht abgewiesen', async ({ request, marketing }) => {
+  // REQ-162-AC5: Ohne Schreibrecht für Themenartikel lässt sich das Abstract nicht speichern.
+  const withAbstract = { de: { title: 'Marketing ' + uid(), abstractTitle: 'Teaser', abstract: 'Kurztext', blocks: [] }, status: 'draft' };
+  expect((await marketing.send('POST', api, withAbstract)).status(), 'Anlegen mit Marketing-Konto').toBe(403);
+  expect((await marketing.send('PUT', api + '/1', withAbstract)).status(), 'Speichern mit Marketing-Konto').toBe(403);
   for (const [method, path] of [['GET',api],['GET',api+'/1'],['POST',api],['PUT',api+'/1'],['DELETE',api+'/1'],['PUT',api+'/media'],['GET','/api/admin/authors']]) {
     expect((await request.fetch(path,{method})).status(), method+' '+path).toBe(401);
   }
@@ -71,10 +79,21 @@ test('REQ-67-AC10: direkte Aktionen ohne Sitzung gesperrt', async ({ request }) 
 
 test.describe('Redaktionsoberfläche', () => {
   test.use({storageState: AUTH.editor});
-  test('REQ-67-AC4–AC12: Inhalt im Editor verfassen und beide Fassungen veröffentlichen', async ({page,editor,admin}) => {
+  test('REQ-67-AC4–AC12, REQ-162-AC1/AC2/AC4/AC5: Inhalt und Abstract im Editor verfassen, beide Fassungen veröffentlichen', async ({page,editor,admin,browser,ip}) => {
     await page.goto(editorial+'/neu');
     const title = 'Redaktion '+uid();
+    // Ticket #162: Überschrift und Kurztext des Teasers je Sprachfassung; alle Texte unterscheiden sich.
+    const teaser = {
+      de: { title: 'Teaser ' + uid(), text: 'Kurztext zum deutschen Teaser', article: title, subtitle: 'Untertitel des Artikels' },
+      en: { title: 'Teaser headline ' + uid(), text: 'Short text of the English teaser', article: 'English ' + title, subtitle: 'Subtitle of the article' },
+    };
+    const fillTeaser = async (lang: 'de' | 'en') => {
+      await page.getByLabel('Untertitel').fill(teaser[lang].subtitle);
+      await page.getByLabel('Abstract-Titel').fill(teaser[lang].title);
+      await page.getByLabel('Abstract', { exact: true }).fill(teaser[lang].text);
+    };
     await page.getByLabel('Titel',{exact:true}).fill(title);
+    await fillTeaser('de');
     await page.getByLabel('Autor').selectOption(String(admin.me.id));
     // Seit #136 entsteht der Inhalt im WYSIWYG-Editor; die Werkzeugleiste ist per Tastatur bedienbar (REQ-67-AC10).
     const content = page.getByRole('textbox', { name: 'Artikelinhalt' });
@@ -97,6 +116,7 @@ test.describe('Redaktionsoberfläche', () => {
     await page.keyboard.type('Eintrag B');
     await page.getByLabel('Sprachfassung').selectOption('en');
     await page.getByLabel('Titel',{exact:true}).fill('English '+title);
+    await fillTeaser('en');
     await page.getByRole('button',{name:'Veröffentlichen',exact:true}).press('Enter');
     await expect(page).toHaveURL(/themenartikel\/\d+$/);
     const id = page.url().split('/').pop();
@@ -108,9 +128,48 @@ test.describe('Redaktionsoberfläche', () => {
         {kind:'ordered',items:[{title:'Eintrag A',description:'Beschreibung A'},{title:'Eintrag B'}]},
       ]);
       expect(data.en.title).toBe('English '+title);
-      await page.getByRole('button',{name:'Zurücknehmen'}).press('Enter');
-      await expect(page.getByRole('status')).toContainText('gespeichert');
-      expect((await page.request.get('/de/themenartikel/'+id)).status()).toBe(404);
+      // REQ-162-AC1: Nach dem Speichern und erneuten Öffnen stehen beide Werte in ihrer Sprachfassung bereit.
+      await page.reload();
+      for (const lang of ['de', 'en'] as const) {
+        await page.getByLabel('Sprachfassung').selectOption(lang);
+        await expect(page.getByLabel('Abstract-Titel')).toHaveValue(teaser[lang].title);
+        await expect(page.getByLabel('Abstract', { exact: true })).toHaveValue(teaser[lang].text);
+      }
+      // Die Landingpage sieht ein Besucher ohne Anmeldung.
+      const visitor = await browser.newContext({ storageState: { cookies: [], origins: [] }, extraHTTPHeaders: { 'X-Forwarded-For': ip } });
+      const site = await visitor.newPage();
+      const openHome = async (lang: 'de' | 'en') => {
+        const listed = site.waitForResponse((res) => res.url().includes('/api/articles?'));
+        await site.goto('/' + lang);
+        await listed;
+        return site.locator('#themen-liste a[href="/' + lang + '/themenartikel/' + id + '"]');
+      };
+      try {
+        // REQ-162-AC2, REQ-162-AC4: Der Fokus-Eintrag zeigt Abstract-Titel und Abstract der Sprachfassung.
+        for (const lang of ['en', 'de'] as const) {
+          const link = await openHome(lang);
+          await expect(link).toHaveText(teaser[lang].title);
+          // Der innere Locator gilt relativ zum Listeneintrag.
+          const entry = site.locator('#themen-liste > li').filter({ has: site.locator('a[href="/' + lang + '/themenartikel/' + id + '"]') });
+          await expect(entry).toHaveCount(1);
+          await expect(entry.locator('.home-topic-copy > p')).toHaveText(teaser[lang].text);
+          await expect(entry).not.toContainText(teaser[lang].article);
+          await expect(entry).not.toContainText(teaser[lang].subtitle);
+        }
+        // REQ-162-AC2: Der Link führt per Tastatur zum Artikel; dort stehen weiterhin Artikeltitel und Untertitel.
+        await site.locator('#themen-liste a[href="/de/themenartikel/' + id + '"]').press('Enter');
+        await expect(site).toHaveURL(new RegExp('/de/themenartikel/' + id + '$'));
+        await expect(site.getByRole('heading', { level: 1 })).toHaveText(title);
+        await expect(site.locator('main article .article-subtitle')).toHaveText(teaser.de.subtitle);
+        await expect(site.locator('main article')).not.toContainText(teaser.de.title);
+        await expect(site.locator('main article')).not.toContainText(teaser.de.text);
+        await page.getByRole('button',{name:'Zurücknehmen'}).press('Enter');
+        await expect(page.getByRole('status')).toContainText('gespeichert');
+        expect((await page.request.get('/de/themenartikel/'+id)).status()).toBe(404);
+        // REQ-162-AC5: Der Entwurf mit gepflegtem Abstract erscheint nicht auf der Landingpage.
+        await expect(await openHome('de')).toHaveCount(0);
+        await expect(site.locator('#themen-liste')).not.toContainText(teaser.de.title);
+      } finally { await visitor.close(); }
       await page.getByRole('button',{name:'Löschen',exact:true}).press('Enter');
       await page.getByRole('button',{name:'Endgültig löschen'}).press('Enter');
       await expect(page).toHaveURL(/\/redaktion\/themenartikel$/);

@@ -142,10 +142,13 @@ func encodeArticleText(text api.ArticleText) (string, error) {
 	return marshalArticleText(text)
 }
 
-// marshalArticleText liefert die gespeicherte Form einer Fassung ohne Prüfung: Titel und Untertitel ohne Rand.
+// marshalArticleText liefert die gespeicherte Form einer Fassung ohne Prüfung: Titel, Untertitel, Abstract-Titel
+// und Abstract ohne Rand. Ein Abstract-Feld aus reinem Leerraum ist damit leer (REQ-162-AC3).
 func marshalArticleText(text api.ArticleText) (string, error) {
 	text.Title = strings.TrimSpace(text.Title)
 	text.Subtitle = strings.TrimSpace(text.Subtitle)
+	text.AbstractTitle = strings.TrimSpace(text.AbstractTitle)
+	text.Abstract = strings.TrimSpace(text.Abstract)
 	if text.Blocks == nil {
 		text.Blocks = []api.ArticleBlock{}
 	}
@@ -271,7 +274,9 @@ func articleSummaries(ctx context.Context, q store.Querier, lang Lang, editorial
 	}
 	out := api.ArticleList{Items: make([]api.ArticleSummary, 0, len(rows))}
 	for _, row := range rows {
-		item := api.ArticleSummary{Id: row.ID, Title: row.Title, Subtitle: row.Subtitle}
+		// Ticket #162: Abstract-Titel und Abstract für den Teaser der Landingpage, ohne Rand auch bei Altbeständen.
+		item := api.ArticleSummary{Id: row.ID, Title: row.Title, Subtitle: row.Subtitle,
+			AbstractTitle: strings.TrimSpace(row.AbstractTitle), Abstract: strings.TrimSpace(row.Abstract)}
 		if editorial {
 			status := api.PostStatus(row.Status)
 			item.Status = &status
@@ -287,8 +292,9 @@ func (e *Editorial) Articles(ctx context.Context) (api.ArticleList, error) {
 	return articleSummaries(ctx, e.q, DE, true)
 }
 
-// Articles liefert die veröffentlichten Themenartikel ohne Themenadresse, neueste zuerst. Titel und Untertitel
-// kommen aus der englischen Fassung, wenn sie gewünscht und vorhanden ist, sonst aus der deutschen.
+// Articles liefert die veröffentlichten Themenartikel ohne Themenadresse, neueste zuerst. Titel, Untertitel,
+// Abstract-Titel und Abstract kommen aus der englischen Fassung, wenn sie gewünscht und vorhanden ist, sonst aus
+// der deutschen (REQ-162-AC4).
 func (p *Public) Articles(ctx context.Context, lang Lang) (api.ArticleList, error) {
 	return articleSummaries(ctx, p.q, lang, false)
 }

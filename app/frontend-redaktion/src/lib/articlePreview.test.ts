@@ -66,6 +66,12 @@ describe('REQ-141-AC6: leere Fassung und nicht geöffnete Vorschau', () => {
     expect(hasContent({ title: '', blocks: [{ kind: 'paragraph', text: 'Absatz' }] })).toBe(true);
   });
 
+  it('REQ-162-AC1: eine Fassung nur mit Abstract-Titel oder Abstract gilt als begonnen und wird gespeichert', () => {
+    expect(hasContent({ title: '', abstractTitle: 'Teaser', blocks: [] })).toBe(true);
+    expect(hasContent({ title: '', abstract: 'Kurztext', blocks: [] })).toBe(true);
+    expect(hasContent({ title: '', abstractTitle: ' ', abstract: '  ', blocks: [] })).toBe(false);
+  });
+
   it('eine leere englische Fassung wird nicht übergeben', () => {
     expect(previewDraft({ de: text('Titel'), en: { title: ' ', subtitle: '', blocks: [] }, authorId: 1 })).not.toHaveProperty('en');
   });

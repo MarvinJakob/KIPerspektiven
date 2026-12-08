@@ -374,7 +374,12 @@ type ArticleSpan struct {
 
 // ArticleSummary defines model for ArticleSummary.
 type ArticleSummary struct {
-	Id int64 `json:"id"`
+	// Abstract Ticket #162: Abstract der gewählten Fassung, sonst leer
+	Abstract string `json:"abstract,omitempty"`
+
+	// AbstractTitle Ticket #162: Abstract-Titel der gewählten Fassung, sonst leer
+	AbstractTitle string `json:"abstractTitle,omitempty"`
+	Id            int64  `json:"id"`
 
 	// Status `draft` erscheint in der Redaktion als „In Arbeit“, `published` als „Veröffentlicht“
 	Status   *PostStatus `json:"status,omitempty"`
@@ -384,7 +389,12 @@ type ArticleSummary struct {
 
 // ArticleText defines model for ArticleText.
 type ArticleText struct {
-	Blocks []ArticleBlock `json:"blocks"`
+	// Abstract Ticket #162: Kurztext des Teasers unter „Aktuell im Fokus“; leer gilt der Untertitel
+	Abstract string `json:"abstract,omitempty"`
+
+	// AbstractTitle Ticket #162: Überschrift des Teasers unter „Aktuell im Fokus“; leer gilt der Titel
+	AbstractTitle string         `json:"abstractTitle,omitempty"`
+	Blocks        []ArticleBlock `json:"blocks"`
 
 	// Layout Ticket #136: schmale Lesespalte (Standard), breiter Lesefluss oder Magazin
 	Layout   ArticleTextLayout `json:"layout,omitempty"`

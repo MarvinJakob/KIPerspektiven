@@ -1146,7 +1146,9 @@ func (q *Queries) ListAllUserRoles(ctx context.Context) ([]UserRole, error) {
 const listArticleSummaries = `-- name: ListArticleSummaries :many
 SELECT id, status,
   CAST(json_extract(CASE WHEN ?1 = 'en' AND en IS NOT NULL THEN en ELSE de END, '$.title') AS TEXT) AS title,
-  CAST(coalesce(json_extract(CASE WHEN ?1 = 'en' AND en IS NOT NULL THEN en ELSE de END, '$.subtitle'), '') AS TEXT) AS subtitle
+  CAST(coalesce(json_extract(CASE WHEN ?1 = 'en' AND en IS NOT NULL THEN en ELSE de END, '$.subtitle'), '') AS TEXT) AS subtitle,
+  CAST(coalesce(json_extract(CASE WHEN ?1 = 'en' AND en IS NOT NULL THEN en ELSE de END, '$.abstractTitle'), '') AS TEXT) AS abstract_title,
+  CAST(coalesce(json_extract(CASE WHEN ?1 = 'en' AND en IS NOT NULL THEN en ELSE de END, '$.abstract'), '') AS TEXT) AS abstract
 FROM articles WHERE ?2 OR (status = 'published' AND topic_slug IS NULL)
 ORDER BY id DESC
 `
@@ -1157,13 +1159,16 @@ type ListArticleSummariesParams struct {
 }
 
 type ListArticleSummariesRow struct {
-	ID       int64
-	Status   string
-	Title    string
-	Subtitle string
+	ID            int64
+	Status        string
+	Title         string
+	Subtitle      string
+	AbstractTitle string
+	Abstract      string
 }
 
 // Oeffentlich ohne Artikel mit Themenadresse: Sie sind ueber ihr Thema erreichbar (REQ-136-AC4).
+// Abstract-Titel und Abstract stammen aus derselben Fassung wie Titel und Untertitel (REQ-162-AC4).
 func (q *Queries) ListArticleSummaries(ctx context.Context, arg ListArticleSummariesParams) ([]ListArticleSummariesRow, error) {
 	rows, err := q.db.QueryContext(ctx, listArticleSummaries, arg.Lang, arg.Editorial)
 	if err != nil {
@@ -1178,6 +1183,8 @@ func (q *Queries) ListArticleSummaries(ctx context.Context, arg ListArticleSumma
 			&i.Status,
 			&i.Title,
 			&i.Subtitle,
+			&i.AbstractTitle,
+			&i.Abstract,
 		); err != nil {
 			return nil, err
 		}

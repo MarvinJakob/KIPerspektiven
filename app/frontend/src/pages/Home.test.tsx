@@ -12,8 +12,11 @@ import { Home } from './Home';
 // Sollwerte stammen aus den Tickets: `/themen/<slug>` und `/themenartikel/<id>` sowie die Seite „KI Readiness“
 // (`/themen/ai-audit`), jeweils in der Sprache der Seite. Die Tests laufen auf Englisch, damit ein fest auf
 // Deutsch verdrahtetes Ziel auffällt. Gestaltung und Klickfläche prüfen die Fidelity-Tests im Browser.
+// Ticket #162: Der Fokus-Eintrag eines Themenartikels zeigt Abstract-Titel und Abstract (REQ-162-AC2, REQ-162-AC3).
 
 const ARTICLE = { id: 4711, title: 'Redaktioneller Themenartikel', subtitle: 'Unterzeile' };
+/** Antwort der simulierten API; einzelne Tests ersetzen sie. */
+let items: object[];
 const SLUGS = ['softwareentwicklung', 'vibe-coding'] as const;
 const LANG: Lang = 'en';
 
@@ -21,12 +24,13 @@ let root: Root;
 let host: HTMLElement;
 
 beforeEach(() => {
+  items = [ARTICLE];
   vi.stubGlobal(
     'fetch',
     vi.fn(async (req: Request) => {
       const url = new URL(req.url);
       if (url.pathname !== '/api/articles') throw new Error(`unerwarteter Abruf ${url.pathname}`);
-      return new Response(JSON.stringify({ items: [ARTICLE] }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      return new Response(JSON.stringify({ items }), { status: 200, headers: { 'Content-Type': 'application/json' } });
     }),
   );
   host = document.createElement('div');
@@ -39,7 +43,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function render(lang: Lang) {
+async function render(lang: Lang, expectedRows = 3) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   root = createRoot(host);
   act(() =>
@@ -53,8 +57,8 @@ async function render(lang: Lang) {
       </MemoryRouter>,
     ),
   );
-  // Zwei feste Themen plus der redaktionelle Themenartikel aus der simulierten API
-  await vi.waitFor(() => expect(rows()).toHaveLength(3), { timeout: 2000, interval: 5 });
+  // Zwei feste Themen plus die redaktionellen Themenartikel aus der simulierten API
+  await vi.waitFor(() => expect(rows()).toHaveLength(expectedRows), { timeout: 2000, interval: 5 });
 }
 
 const rows = () => [...host.querySelectorAll<HTMLLIElement>('#themen-liste > li')];
@@ -70,5 +74,27 @@ describe('Startseite', () => {
     await render(LANG);
     const actions = [...host.querySelectorAll<HTMLElement>('.home-hero a, .home-hero button')];
     expect(actions.map((el) => [el.tagName, el.getAttribute('href')])).toEqual([['A', `/${LANG}/themen/ai-audit`]]);
+  });
+
+  it('REQ-162-AC2: der Fokus-Eintrag zeigt den Abstract-Titel als Link zum Artikel und das Abstract als Kurztext', async () => {
+    items = [{ ...ARTICLE, abstractTitle: 'Überschrift des Teasers', abstract: 'Kurztext des Teasers' }];
+    await render(LANG);
+    const entry = rows()[2];
+    const link = entry.querySelector('h3 a');
+    expect(link?.textContent).toBe('Überschrift des Teasers');
+    expect(link?.getAttribute('href')).toBe(`/${LANG}/themenartikel/${ARTICLE.id}`);
+    expect([...entry.querySelectorAll('.home-topic-copy > p')].map((p) => p.textContent)).toEqual(['Kurztext des Teasers']);
+    expect(entry.textContent).not.toContain(ARTICLE.title);
+    expect(entry.textContent).not.toContain(ARTICLE.subtitle);
+  });
+
+  it('REQ-162-AC3: ohne Abstract-Felder stehen Artikeltitel und Untertitel im Eintrag, ohne Untertitel kein Kurztext', async () => {
+    items = [ARTICLE, { id: 4712, title: 'Artikel ohne Untertitel' }];
+    await render(LANG, 4);
+    const [withSubtitle, bare] = rows().slice(2);
+    expect(withSubtitle.querySelector('h3 a')?.textContent).toBe(ARTICLE.title);
+    expect(withSubtitle.querySelector('.home-topic-copy > p')?.textContent).toBe(ARTICLE.subtitle);
+    expect(bare.querySelector('h3 a')?.textContent).toBe('Artikel ohne Untertitel');
+    expect(bare.querySelector('.home-topic-copy > p')).toBeNull();
   });
 });

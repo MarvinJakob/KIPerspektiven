@@ -1618,6 +1618,14 @@ components:
         subtitle:
           type: string
           x-go-type-skip-optional-pointer: true
+        abstractTitle:
+          type: string
+          description: "Ticket #162: Überschrift des Teasers unter „Aktuell im Fokus“; leer gilt der Titel"
+          x-go-type-skip-optional-pointer: true
+        abstract:
+          type: string
+          description: "Ticket #162: Kurztext des Teasers unter „Aktuell im Fokus“; leer gilt der Untertitel"
+          x-go-type-skip-optional-pointer: true
         layout:
           type: string
           description: "Ticket #136: schmale Lesespalte (Standard), breiter Lesefluss oder Magazin"
@@ -1697,6 +1705,14 @@ components:
           type: string
         subtitle:
           type: string
+          x-go-type-skip-optional-pointer: true
+        abstractTitle:
+          type: string
+          description: "Ticket #162: Abstract-Titel der gewählten Fassung, sonst leer"
+          x-go-type-skip-optional-pointer: true
+        abstract:
+          type: string
+          description: "Ticket #162: Abstract der gewählten Fassung, sonst leer"
           x-go-type-skip-optional-pointer: true
         status:
           $ref: '#/components/schemas/PostStatus'
