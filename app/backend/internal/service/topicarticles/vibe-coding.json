@@ -1,6 +1,7 @@
 {
   "de": {
     "title": "Vibe Coding",
+    "topic": "Vibe Coding",
     "subtitle": "Willkommen beim Vibe Coding: Dem einfachsten Weg, SLOP zu erzeugen.",
     "layout": "magazine",
     "blocks": [
@@ -170,6 +171,7 @@
   },
   "en": {
     "title": "Vibe Coding",
+    "topic": "Vibe Coding",
     "subtitle": "Welcome to Vibe Coding: The easiest way to generate SLOP.",
     "layout": "magazine",
     "blocks": [

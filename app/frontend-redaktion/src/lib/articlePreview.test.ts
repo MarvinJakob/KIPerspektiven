@@ -66,6 +66,11 @@ describe('REQ-141-AC6: leere Fassung und nicht geöffnete Vorschau', () => {
     expect(hasContent({ title: '', blocks: [{ kind: 'paragraph', text: 'Absatz' }] })).toBe(true);
   });
 
+  it('REQ-164-AC3: eine Fassung nur mit Artikel-Topic gilt als begonnen und wird gespeichert', () => {
+    expect(hasContent({ title: '', topic: 'Qualität', blocks: [] })).toBe(true);
+    expect(hasContent({ title: '', topic: '  ', blocks: [] })).toBe(false);
+  });
+
   it('REQ-162-AC1: eine Fassung nur mit Abstract-Titel oder Abstract gilt als begonnen und wird gespeichert', () => {
     expect(hasContent({ title: '', abstractTitle: 'Teaser', blocks: [] })).toBe(true);
     expect(hasContent({ title: '', abstract: 'Kurztext', blocks: [] })).toBe(true);

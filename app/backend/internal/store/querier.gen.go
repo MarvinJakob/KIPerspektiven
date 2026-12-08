@@ -91,11 +91,13 @@ type Querier interface {
 	// ---------------------------------------------------------------------------
 	ListAllPosts(ctx context.Context) ([]Post, error)
 	ListAllUserRoles(ctx context.Context) ([]UserRole, error)
-	// Oeffentlich ohne Artikel mit Themenadresse: Sie sind ueber ihr Thema erreichbar (REQ-136-AC4).
-	// Abstract-Titel und Abstract stammen aus derselben Fassung wie Titel und Untertitel (REQ-162-AC4).
+	// Oeffentlich alle veroeffentlichten Artikel, die neueste Erstveroeffentlichung zuerst, bei gleichem Zeitpunkt der
+	// spaeter angelegte (REQ-164-AC1); fuer die Redaktion alle Artikel, der zuletzt angelegte zuerst.
+	// Abstract-Titel, Abstract und Topic stammen aus derselben Fassung wie Titel und Untertitel (REQ-162-AC4, #164).
 	ListArticleSummaries(ctx context.Context, arg ListArticleSummariesParams) ([]ListArticleSummariesRow, error)
 	// Ticket #155: Fassungen aller Artikel fuer die einmalige Umstellung der Grafikgroesse.
 	ListArticleTexts(ctx context.Context) ([]ListArticleTextsRow, error)
+	ListArticlesForAdoption(ctx context.Context) ([]ListArticlesForAdoptionRow, error)
 	ListConsultationRequests(ctx context.Context) ([]ConsultationRequest, error)
 	// Kandidaten der fristgerechten Loeschung (Ticket #90). Die genaue Faelligkeit prueft der Dienst.
 	ListConsultationRequestsBefore(ctx context.Context, requestedAt string) ([]ListConsultationRequestsBeforeRow, error)
@@ -139,6 +141,8 @@ type Querier interface {
 	// Geplante Veroeffentlichung (Ticket #23). Zeitpunkte in UTC, RFC 3339 ohne Sekundenbruchteile,
 	// damit der Textvergleich der zeitlichen Reihenfolge entspricht.
 	SchedulePost(ctx context.Context, arg SchedulePostParams) (int64, error)
+	// Ticket #164: Erstveroeffentlichung fuer Bestandsartikel, die bei Einfuehrung des Feldes veroeffentlicht waren.
+	SetArticleFirstPublished(ctx context.Context, arg SetArticleFirstPublishedParams) error
 	SetPageViewIdentity(ctx context.Context, arg SetPageViewIdentityParams) error
 	SetPostAuthor(ctx context.Context, arg SetPostAuthorParams) (int64, error)
 	SetPostCover(ctx context.Context, arg SetPostCoverParams) (int64, error)
@@ -150,6 +154,7 @@ type Querier interface {
 	UnpublishPost(ctx context.Context, arg UnpublishPostParams) (int64, error)
 	UnscheduleDuePost(ctx context.Context, arg UnscheduleDuePostParams) (int64, error)
 	UnschedulePost(ctx context.Context, arg UnschedulePostParams) (int64, error)
+	// Die Erstveroeffentlichung wird nur gesetzt, solange sie fehlt (REQ-164-AC1).
 	UpdateArticle(ctx context.Context, arg UpdateArticleParams) error
 	UpdateArticleTexts(ctx context.Context, arg UpdateArticleTextsParams) error
 	UpdatePost(ctx context.Context, arg UpdatePostParams) (int64, error)

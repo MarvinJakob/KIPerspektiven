@@ -323,26 +323,38 @@ WHERE a.id = ? AND a.status = 'published';
 -- name: GetPublishedTopicArticleID :one
 SELECT id FROM articles WHERE topic_slug = ? AND status = 'published';
 
--- Oeffentlich ohne Artikel mit Themenadresse: Sie sind ueber ihr Thema erreichbar (REQ-136-AC4).
--- Abstract-Titel und Abstract stammen aus derselben Fassung wie Titel und Untertitel (REQ-162-AC4).
+-- Oeffentlich alle veroeffentlichten Artikel, die neueste Erstveroeffentlichung zuerst, bei gleichem Zeitpunkt der
+-- spaeter angelegte (REQ-164-AC1); fuer die Redaktion alle Artikel, der zuletzt angelegte zuerst.
+-- Abstract-Titel, Abstract und Topic stammen aus derselben Fassung wie Titel und Untertitel (REQ-162-AC4, #164).
 -- name: ListArticleSummaries :many
-SELECT id, status,
+SELECT id, status, topic_slug,
   CAST(json_extract(CASE WHEN @lang = 'en' AND en IS NOT NULL THEN en ELSE de END, '$.title') AS TEXT) AS title,
   CAST(coalesce(json_extract(CASE WHEN @lang = 'en' AND en IS NOT NULL THEN en ELSE de END, '$.subtitle'), '') AS TEXT) AS subtitle,
   CAST(coalesce(json_extract(CASE WHEN @lang = 'en' AND en IS NOT NULL THEN en ELSE de END, '$.abstractTitle'), '') AS TEXT) AS abstract_title,
-  CAST(coalesce(json_extract(CASE WHEN @lang = 'en' AND en IS NOT NULL THEN en ELSE de END, '$.abstract'), '') AS TEXT) AS abstract
-FROM articles WHERE @editorial OR (status = 'published' AND topic_slug IS NULL)
-ORDER BY id DESC;
+  CAST(coalesce(json_extract(CASE WHEN @lang = 'en' AND en IS NOT NULL THEN en ELSE de END, '$.abstract'), '') AS TEXT) AS abstract,
+  CAST(coalesce(json_extract(CASE WHEN @lang = 'en' AND en IS NOT NULL THEN en ELSE de END, '$.topic'), '') AS TEXT) AS topic,
+  CAST(iif(sqlc.arg(editorial), '', coalesce(first_published_at, '')) AS TEXT) AS sort_key
+FROM articles WHERE sqlc.arg(editorial) OR status = 'published'
+ORDER BY sort_key DESC, id DESC;
 
 -- name: GetEditorArticle :one
 SELECT a.*, u.email, u.display_name, u.active
 FROM articles a JOIN users u ON u.id = a.author_id WHERE a.id = ?;
 
 -- name: InsertArticle :one
-INSERT INTO articles (status, author_id, de, en, updated, topic_slug) VALUES (?, ?, ?, ?, ?, ?) RETURNING id;
+INSERT INTO articles (status, author_id, de, en, updated, topic_slug, first_published_at) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id;
 
+-- Die Erstveroeffentlichung wird nur gesetzt, solange sie fehlt (REQ-164-AC1).
 -- name: UpdateArticle :exec
-UPDATE articles SET status = ?, author_id = ?, de = ?, en = ?, updated = ? WHERE id = ?;
+UPDATE articles SET status = ?, author_id = ?, de = ?, en = ?, updated = ?,
+  first_published_at = coalesce(first_published_at, ?) WHERE id = ?;
+
+-- Ticket #164: Erstveroeffentlichung fuer Bestandsartikel, die bei Einfuehrung des Feldes veroeffentlicht waren.
+-- name: SetArticleFirstPublished :exec
+UPDATE articles SET first_published_at = ? WHERE id = ? AND first_published_at IS NULL;
+
+-- name: ListArticlesForAdoption :many
+SELECT id, status, topic_slug, de, en, first_published_at FROM articles ORDER BY id;
 
 -- Ticket #155: Fassungen aller Artikel fuer die einmalige Umstellung der Grafikgroesse.
 -- name: ListArticleTexts :many

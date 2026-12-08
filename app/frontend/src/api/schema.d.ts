@@ -87,7 +87,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Veröffentlichte Themenartikel */
+        /**
+         * Veröffentlichte Themenartikel
+         * @description Alle veröffentlichten Themenartikel, auch die mit Themenadresse, die neueste Erstveröffentlichung zuerst (Ticket #164).
+         */
         get: operations["listArticles"];
         put?: never;
         post?: never;
@@ -1014,6 +1017,8 @@ export interface components {
         ArticleText: {
             title: string;
             subtitle?: string;
+            /** @description Ticket #164: Artikel-Topic, die Themenzeile über der Überschrift unter „Aktuell im Fokus“; leer entfällt sie */
+            topic?: string;
             /** @description Ticket #162: Überschrift des Teasers unter „Aktuell im Fokus“; leer gilt der Titel */
             abstractTitle?: string;
             /** @description Ticket #162: Kurztext des Teasers unter „Aktuell im Fokus“; leer gilt der Untertitel */
@@ -1069,6 +1074,10 @@ export interface components {
             abstractTitle?: string;
             /** @description Ticket #162: Abstract der gewählten Fassung, sonst leer */
             abstract?: string;
+            /** @description Ticket #164: Artikel-Topic der gewählten Fassung, sonst leer */
+            topic?: string;
+            /** @description Ticket #164: Thema, unter dessen Adresse /themen/<slug> der Artikel erscheint; fehlt bei /themenartikel/<id> */
+            topicSlug?: string;
             status?: components["schemas"]["PostStatus"];
         };
         ArticleList: {

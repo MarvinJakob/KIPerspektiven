@@ -100,7 +100,7 @@ Größen, Raster und Zeilenumbrüche stehen in `styles.css`. Die Typografie änd
 | Zitate und Zitat-Überschriften | Playfair Display | 500 *kursiv* | −0,01 em |
 | H3, Themenfragen, Menütitel, Weiterlesen-Titel | Playfair Display | 600 | −0,005 em |
 | Eyebrows, Kicker, Footer-Überschriften, Labels, Profil-Tags | Source Sans 3 | 600, Großbuchstaben | 0,18 em |
-| Ziffern (01/02, Perspektiven, Profil-Fakten, Angebotsnummern, Anführungszeichen) | Playfair Display | 400 *kursiv* | −0,03 em; Themenziffern auf der Startseite `3rem` |
+| Ziffern (Perspektiven, Profil-Fakten, Angebotsnummern, Anführungszeichen) | Playfair Display | 400 *kursiv* | −0,03 em; die Themenliste der Startseite trägt seit #164 keine Ziffern |
 | Fließtext, Navigation, Buttons, Formulare | Source Sans 3 | 400 (Bedienelemente 600–650) | normal |
 
 Grundgröße des Fließtexts ist `1.125rem` mit Zeilenhöhe `1.65`, in Artikeln `1.75`. Serifen nie im Fließtext einsetzen. Die Regeln in `typography.css` haben eine einheitliche Spezifität (`:root:root:root :where(…)`), übersteuern damit die Komponentenregeln und folgen untereinander der Reihenfolge in der Datei.

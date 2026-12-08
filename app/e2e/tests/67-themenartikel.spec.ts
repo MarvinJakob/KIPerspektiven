@@ -9,6 +9,8 @@ test('REQ-67-AC5–AC9/AC11/AC12: Inhalt und Sprachfassung bleiben erhalten, öf
   expect(image.status()).toBe(200);
   const { src } = await image.json();
   const title = 'Thema ' + uid();
+  // REQ-164-AC1: ein Entwurf, der vor dem Artikel angelegt wurde und nach ihm veröffentlicht wird.
+  const olderDe = { title: 'Früher angelegt ' + uid(), blocks: [] };
   const de = { title, subtitle: 'Unterzeile', blocks: [
     { kind: 'paragraph', text: 'Anfang' }, { kind: 'h1', text: 'Abschnitt' }, { kind: 'h2', text: 'Teil' },
     { kind: 'h3', text: 'Detail' }, { kind: 'image', src, alt: 'Grafik', caption: 'Skizze' },
@@ -17,10 +19,22 @@ test('REQ-67-AC5–AC9/AC11/AC12: Inhalt und Sprachfassung bleiben erhalten, öf
     { kind: 'unordered', items: [{ title: 'C' }] },
   ] };
   expect((await editor.send('POST', api, { de: { title, blocks: [{ kind:'image', src, alt:'  ' }] }, status:'draft' })).status()).toBe(422);
+  const older = await editor.send('POST', api, { de: olderDe, status: 'draft' });
+  expect(older.status()).toBe(201);
+  const olderId = (await older.json()).id;
   const created = await editor.send('POST', api, { de, status:'draft' });
   expect(created.status()).toBe(201);
   const { id } = await created.json();
   const path = api + '/' + id, url = '/de/themenartikel/' + id;
+  const olderPath = api + '/' + olderId, olderUrl = '/de/themenartikel/' + olderId;
+  /** Positionen der Einträge in der Liste der Startseite; andere Tests veröffentlichen parallel weitere Artikel. */
+  const positions = async (...urls: string[]) => {
+    await page.goto('/de');
+    for (const u of urls) await expect(page.locator('#themen-liste a[href="' + u + '"]')).toHaveCount(1);
+    const targets = await page.locator('#themen-liste').getByRole('link').evaluateAll(links => links.map(a => a.getAttribute('href')));
+    return urls.map(u => targets.indexOf(u));
+  };
+  const ascending = (list: number[]) => list.every((value, i) => i === 0 || list[i - 1] < value);
   const checkDiscovery = async (visible: boolean) => {
     await page.goto('/de');
     await page.getByRole('button', { name:'Themen', exact:true }).click();
@@ -38,6 +52,21 @@ test('REQ-67-AC5–AC9/AC11/AC12: Inhalt und Sprachfassung bleiben erhalten, öf
     const entry = page.locator('#themen-liste > li').filter({ has: page.locator('a[href="' + url + '"]') });
     await expect(entry.getByRole('link')).toHaveText(title);
     await expect(entry.locator('.home-topic-copy > p')).toHaveText('Unterzeile');
+    // REQ-164-AC1: Der neu veröffentlichte Artikel steht über den beiden bestehenden Themeneinträgen.
+    expect(ascending(await positions(url, '/de/themen/vibe-coding', '/de/themen/softwareentwicklung')), 'neuer Artikel vor Vibe Coding vor Softwareentwicklung').toBe(true);
+    // Der früher angelegte Entwurf steht nach seiner Veröffentlichung über dem zuvor veröffentlichten Artikel.
+    expect((await editor.send('PUT', olderPath, { de: olderDe, status: 'published' })).ok()).toBe(true);
+    expect(ascending(await positions(olderUrl, url)), 'später veröffentlichter Artikel zuerst').toBe(true);
+    // Bearbeiten des veröffentlichten Artikels ändert die Reihenfolge nicht (hier: Artikel-Topic setzen, REQ-164-AC3).
+    expect((await editor.send('PUT', path, { de: { ...de, topic: 'Reihenfolge' }, status: 'published' })).ok()).toBe(true);
+    expect(ascending(await positions(olderUrl, url)), 'Reihenfolge nach dem Bearbeiten unverändert').toBe(true);
+    await expect(entry.getByText('Reihenfolge', { exact: true })).toBeVisible();
+    // REQ-164-AC4: Ohne Topic entfällt die Themenzeile; Titel und Untertitel bleiben.
+    expect((await editor.send('PUT', path, { de, status: 'published' })).ok()).toBe(true);
+    await page.reload();
+    await expect(entry.getByRole('link')).toHaveText(title);
+    await expect(entry.locator('.home-topic-copy > p')).toHaveText('Unterzeile');
+    await expect(entry.getByText('Reihenfolge', { exact: true })).toHaveCount(0);
     await page.locator('#themen').getByRole('link', { name: title }).click();
     await expect(page.getByRole('heading', { level:1 })).toHaveText(title);
     await expect(page.locator('article')).toContainText('Unterzeile');
@@ -60,12 +89,16 @@ test('REQ-67-AC5–AC9/AC11/AC12: Inhalt und Sprachfassung bleiben erhalten, öf
     expect((await editor.send('DELETE', path)).status()).toBe(204);
     expect((await request.get(url)).status()).toBe(404);
     await checkDiscovery(false);
-  } finally { await editor.send('DELETE', path); }
+  } finally {
+    await editor.send('DELETE', path);
+    await editor.send('DELETE', olderPath);
+  }
 });
 
 test('REQ-67-AC10, REQ-162-AC5: direkte Aktionen ohne Sitzung gesperrt, Speichern ohne Schreibrecht abgewiesen', async ({ request, marketing }) => {
   // REQ-162-AC5: Ohne Schreibrecht für Themenartikel lässt sich das Abstract nicht speichern.
-  const withAbstract = { de: { title: 'Marketing ' + uid(), abstractTitle: 'Teaser', abstract: 'Kurztext', blocks: [] }, status: 'draft' };
+  // REQ-164-AC3: Dasselbe gilt für das Artikel-Topic.
+  const withAbstract = { de: { title: 'Marketing ' + uid(), topic: 'Thema', abstractTitle: 'Teaser', abstract: 'Kurztext', blocks: [] }, status: 'draft' };
   expect((await marketing.send('POST', api, withAbstract)).status(), 'Anlegen mit Marketing-Konto').toBe(403);
   expect((await marketing.send('PUT', api + '/1', withAbstract)).status(), 'Speichern mit Marketing-Konto').toBe(403);
   for (const [method, path] of [['GET',api],['GET',api+'/1'],['POST',api],['PUT',api+'/1'],['DELETE',api+'/1'],['PUT',api+'/media'],['GET','/api/admin/authors']]) {
@@ -79,15 +112,17 @@ test('REQ-67-AC10, REQ-162-AC5: direkte Aktionen ohne Sitzung gesperrt, Speicher
 
 test.describe('Redaktionsoberfläche', () => {
   test.use({storageState: AUTH.editor});
-  test('REQ-67-AC4–AC12, REQ-162-AC1/AC2/AC4/AC5: Inhalt und Abstract im Editor verfassen, beide Fassungen veröffentlichen', async ({page,editor,admin,browser,ip}) => {
+  test('REQ-67-AC4–AC12, REQ-162-AC1/AC2/AC4/AC5, REQ-164-AC3/AC4: Inhalt, Abstract und Artikel-Topic im Editor verfassen, beide Fassungen veröffentlichen', async ({page,editor,admin,browser,ip}) => {
     await page.goto(editorial+'/neu');
     const title = 'Redaktion '+uid();
     // Ticket #162: Überschrift und Kurztext des Teasers je Sprachfassung; alle Texte unterscheiden sich.
+    // Ticket #164: Artikel-Topic je Sprachfassung, die Themenzeile über der Überschrift des Eintrags.
     const teaser = {
-      de: { title: 'Teaser ' + uid(), text: 'Kurztext zum deutschen Teaser', article: title, subtitle: 'Untertitel des Artikels' },
-      en: { title: 'Teaser headline ' + uid(), text: 'Short text of the English teaser', article: 'English ' + title, subtitle: 'Subtitle of the article' },
+      de: { title: 'Teaser ' + uid(), text: 'Kurztext zum deutschen Teaser', article: title, subtitle: 'Untertitel des Artikels', topic: 'Qualitätssicherung' },
+      en: { title: 'Teaser headline ' + uid(), text: 'Short text of the English teaser', article: 'English ' + title, subtitle: 'Subtitle of the article', topic: 'Quality assurance' },
     };
     const fillTeaser = async (lang: 'de' | 'en') => {
+      await page.getByLabel('Artikel-Topic').fill(teaser[lang].topic);
       await page.getByLabel('Untertitel').fill(teaser[lang].subtitle);
       await page.getByLabel('Abstract-Titel').fill(teaser[lang].title);
       await page.getByLabel('Abstract', { exact: true }).fill(teaser[lang].text);
@@ -132,6 +167,7 @@ test.describe('Redaktionsoberfläche', () => {
       await page.reload();
       for (const lang of ['de', 'en'] as const) {
         await page.getByLabel('Sprachfassung').selectOption(lang);
+        await expect(page.getByLabel('Artikel-Topic'), 'REQ-164-AC3: Topic der Sprachfassung nach erneutem Öffnen').toHaveValue(teaser[lang].topic);
         await expect(page.getByLabel('Abstract-Titel')).toHaveValue(teaser[lang].title);
         await expect(page.getByLabel('Abstract', { exact: true })).toHaveValue(teaser[lang].text);
       }
@@ -152,10 +188,30 @@ test.describe('Redaktionsoberfläche', () => {
           // Der innere Locator gilt relativ zum Listeneintrag.
           const entry = site.locator('#themen-liste > li').filter({ has: site.locator('a[href="/' + lang + '/themenartikel/' + id + '"]') });
           await expect(entry).toHaveCount(1);
-          await expect(entry.locator('.home-topic-copy > p')).toHaveText(teaser[lang].text);
+          // Der Kurztext ist der Absatz nach der Überschrift; davor steht seit #164 die Themenzeile.
+          await expect(entry.locator('.home-topic-copy > h3 + p')).toHaveText(teaser[lang].text);
           await expect(entry).not.toContainText(teaser[lang].article);
           await expect(entry).not.toContainText(teaser[lang].subtitle);
+          // REQ-164-AC3: Das Topic der Sprachfassung steht oberhalb des Titels im Eintrag.
+          const topic = entry.getByText(teaser[lang].topic, { exact: true });
+          await expect(topic).toBeVisible();
+          expect((await topic.boundingBox())!.y, 'Themenzeile über der Überschrift').toBeLessThan((await link.boundingBox())!.y);
         }
+        // REQ-164-AC3, REQ-164-AC4: Die Redaktion löscht das englische Topic. Die englische Startseite zeigt den Eintrag
+        // weiter mit Überschrift und Kurztext, aber ohne Themenzeile; die deutsche behält ihr Topic.
+        await page.getByLabel('Sprachfassung').selectOption('en');
+        await page.getByLabel('Artikel-Topic').fill('');
+        await page.getByRole('button', { name: 'Speichern', exact: true }).click();
+        await expect(page.getByRole('status')).toContainText('gespeichert');
+        await page.reload();
+        await page.getByLabel('Sprachfassung').selectOption('en');
+        await expect(page.getByLabel('Artikel-Topic')).toHaveValue('');
+        await expect(await openHome('en')).toHaveText(teaser.en.title);
+        await expect(site.locator('#themen-liste')).toContainText(teaser.en.text);
+        await expect(site.locator('#themen-liste').getByText(teaser.en.topic, { exact: true })).toHaveCount(0);
+        await expect(site.locator('#themen-liste').getByText(teaser.de.topic, { exact: true })).toHaveCount(0);
+        await openHome('de');
+        await expect(site.locator('#themen-liste').getByText(teaser.de.topic, { exact: true })).toBeVisible();
         // REQ-162-AC2: Der Link führt per Tastatur zum Artikel; dort stehen weiterhin Artikeltitel und Untertitel.
         await site.locator('#themen-liste a[href="/de/themenartikel/' + id + '"]').press('Enter');
         await expect(site).toHaveURL(new RegExp('/de/themenartikel/' + id + '$'));

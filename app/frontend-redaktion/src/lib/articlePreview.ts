@@ -22,9 +22,9 @@ export interface PreviewDraft {
   editorPath: string;
 }
 
-/** Eine Fassung hat Inhalt, sobald Titel, Untertitel, Abstract-Titel, Abstract (#162) oder ein Baustein vorhanden ist. */
+/** Eine Fassung hat Inhalt, sobald Titel, Untertitel, Artikel-Topic (#164), Abstract-Titel, Abstract (#162) oder ein Baustein vorhanden ist. */
 export const hasContent = (text: Text): boolean =>
-  Boolean(text.title.trim() || text.subtitle?.trim() || text.abstractTitle?.trim() || text.abstract?.trim() || text.blocks.length);
+  Boolean(text.title.trim() || text.subtitle?.trim() || text.topic?.trim() || text.abstractTitle?.trim() || text.abstract?.trim() || text.blocks.length);
 
 /** Aktueller Stand des Editors, auch ungespeichert. Eine leere englische Fassung reist wie beim Speichern nicht mit. */
 export function previewDraft({ id, de, en, authorId }: { id?: number; de: Text; en: Text; authorId: number }): PreviewDraft {

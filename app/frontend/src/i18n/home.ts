@@ -3,10 +3,12 @@ import type { Lang } from '../lib/lang';
 /** Themen der Startseite; der Slug ist zugleich Pfad der Themenseite (`/themen/<slug>`). */
 export type HomeTopicSlug = 'softwareentwicklung' | 'vibe-coding';
 
-/** Eine nummerierte Themenzeile: Thema, Leitfrage (Linktext) und ein erklärender Satz. */
+/**
+ * Feste Texte der Themenzeile eines Artikels mit Themenadresse: Leitfrage (Linktext) und ein erklärender Satz.
+ * Die Themenbezeichnung über der Leitfrage ist seit #164 das Artikel-Topic und kommt aus dem Artikel.
+ */
 export interface HomeTopic {
   slug: HomeTopicSlug;
-  title: string;
   question: string;
   text: string;
 }
@@ -72,13 +74,11 @@ export const home: Record<Lang, HomeContent> = {
     topics: [
       {
         slug: 'softwareentwicklung',
-        title: 'Softwareentwicklung',
         question: 'Wenn KI uns die langweilige Arbeit abnimmt, wird Softwareentwicklung endlich kreativer?',
         text: 'Wie Agenten-Teams mit klaren Tests und Gates Software entwickeln – und wo der Mensch die Verantwortung behält.',
       },
       {
         slug: 'vibe-coding',
-        title: 'Vibe Coding',
         question: 'Du beschreibst, was du möchtest, und die KI schreibt den Code. Was kann da schon schiefgehen?',
         text: 'Warum „Mach es irgendwie moderner“ selten reicht – und wie aus Vibe Coding sinnvolle Ergebnisse werden.',
       },
@@ -131,13 +131,11 @@ export const home: Record<Lang, HomeContent> = {
     topics: [
       {
         slug: 'softwareentwicklung',
-        title: 'Software Development',
         question: 'If AI takes the boring work off our hands, will software development finally become more creative?',
         text: 'How agent teams build software with clear tests and gates – and where people keep the responsibility.',
       },
       {
         slug: 'vibe-coding',
-        title: 'Vibe Coding',
         question: 'You describe what you want and AI writes the code. What could possibly go wrong?',
         text: 'Why “Just make it look more modern somehow” rarely works – and how vibe coding leads to meaningful results.',
       },

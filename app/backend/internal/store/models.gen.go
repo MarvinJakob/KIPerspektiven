@@ -9,13 +9,14 @@ import (
 )
 
 type Article struct {
-	ID        int64
-	AuthorID  int64
-	Status    string
-	De        string
-	En        sql.NullString
-	TopicSlug sql.NullString
-	Updated   string
+	ID               int64
+	AuthorID         int64
+	Status           string
+	De               string
+	En               sql.NullString
+	TopicSlug        sql.NullString
+	Updated          string
+	FirstPublishedAt sql.NullString
 }
 
 type ArticleImport struct {

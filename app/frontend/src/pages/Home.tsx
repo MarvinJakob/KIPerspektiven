@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 import { Icon } from '../components/Icon';
 import { useArticles } from '../api/client';
 import { home, type CheckAnswer } from '../i18n/home';
-import { articleTeaser } from '../lib/articleTeaser';
+import { focusEntry } from '../lib/articleTeaser';
 import { auditPath } from '../lib/audit';
 import { prefersReducedMotion } from '../lib/jump';
 import { href, useLang } from '../lib/lang';
@@ -15,13 +15,12 @@ const CHECK_ID = 'kurzcheck-title';
 /** Dauer der Überblendung zwischen zwei Leitfragen (.mock/home/script.js). */
 const SWITCH_MS = 300;
 
-const number = (i: number) => String(i + 1).padStart(2, '0');
-
 /**
- * Startseite nach dem Home-Mock .mock/home/ (Ticket #34): typografischer Hero, zwei nummerierte Themenzeilen,
- * KI-Readiness-Kurzcheck (Variante 7) als letzter Abschnitt. Unter den beiden festen Themenzeilen folgt je
- * veröffentlichtem Themenartikel eine weitere Zeile (GET /api/articles) mit Abstract-Titel und Abstract, ersatzweise
- * Titel und Untertitel (#162). Den Profilteaser „Über mich“ hat #47
+ * Startseite nach dem Home-Mock .mock/home/ (Ticket #34): typografischer Hero, Themenzeilen, KI-Readiness-Kurzcheck
+ * (Variante 7) als letzter Abschnitt. Die Themenzeilen bilden eine ungeordnete Liste ohne Nummern mit je einer Zeile
+ * pro veröffentlichtem Themenartikel (GET /api/articles), die neueste Erstveröffentlichung zuerst (#164). Eine Zeile
+ * zeigt das Artikel-Topic als Themenzeile, darunter Abstract-Titel und Abstract, ersatzweise Titel und Untertitel
+ * (#162); die Artikel der Themenadressen behalten Leitfrage und Kurztext. Den Profilteaser „Über mich“ hat #47
  * entfernt; das Profil bleibt über die Hauptnavigation erreichbar. Ohne Bilder und Illustrationen.
  * Im Hero steht seit #131 nur noch der Primärbutton zur Seite „KI Readiness“.
  */
@@ -63,35 +62,28 @@ export function Home() {
             <br />
             {c.topicsTitle[1]}
           </h2>
-          <ol className="home-topics" id="themen-liste">
-            {c.topics.map((topic, i) => (
-              <li key={topic.slug}>
-                <span className="topic-number">{number(i)}</span>
-                <div className="home-topic-copy">
-                  <p className="home-topic-kicker">{topic.title}</p>
-                  <h3>
-                    <Link className="home-topic-link" to={href(lang, `/themen/${topic.slug}`)}>
-                      {topic.question}
-                    </Link>
-                  </h3>
-                  <p>{topic.text}</p>
-                </div>
-                <span className="home-topic-go" aria-hidden="true">
-                  <Icon name="arrowRight" />
-                </span>
-              </li>
-            ))}
-            {articles.data?.map((entry, i) => {
-              const teaser = articleTeaser(entry);
-              return <li key={entry.id}>
-                <span className="topic-number">{number(c.topics.length + i)}</span>
-                <div className="home-topic-copy"><h3>
-                  <Link className="home-topic-link" to={href(lang, '/themenartikel/' + entry.id)}>{teaser.title}</Link>
-                </h3>{teaser.text && <p>{teaser.text}</p>}</div>
-                <span className="home-topic-go" aria-hidden="true"><Icon name="arrowRight" /></span>
-              </li>;
+          {/* role="list": Safari meldet eine Liste ohne Aufzählungszeichen sonst nicht als Liste (REQ-164-AC2). */}
+          <ul className="home-topics" id="themen-liste" role="list">
+            {articles.data?.map((article) => {
+              const entry = focusEntry(article, c.topics);
+              return (
+                <li key={article.id}>
+                  <div className="home-topic-copy">
+                    {entry.topic && <p className="home-topic-kicker">{entry.topic}</p>}
+                    <h3>
+                      <Link className="home-topic-link" to={href(lang, entry.path)}>
+                        {entry.title}
+                      </Link>
+                    </h3>
+                    {entry.text && <p className="home-topic-text">{entry.text}</p>}
+                  </div>
+                  <span className="home-topic-go" aria-hidden="true">
+                    <Icon name="arrowRight" />
+                  </span>
+                </li>
+              );
             })}
-          </ol>
+          </ul>
         </div>
       </section>
 

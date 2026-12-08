@@ -180,7 +180,8 @@ func TestREQ136AC1UeberfuehrungLegtBeideArtikelGenauEinmalAn(t *testing.T) {
 		}
 		ids[a.TopicSlug] = a.Id
 	}
-	// REQ-136-AC4: über die Themenadresse erreichbar, in der öffentlichen Artikelliste kein zweiter Eintrag.
+	// REQ-136-AC4: über die Themenadresse erreichbar. Seit #164 führt die öffentliche Artikelliste beide Artikel je
+	// einmal mit ihrer Themenadresse, damit ihr Eintrag dorthin zeigt und kein zweiter Eintrag entsteht.
 	for slug, w := range want {
 		for lang, title := range map[Lang]string{DE: w.de, EN: w.en} {
 			got, err := pub.TopicArticle(ctx, slug, lang)
@@ -190,8 +191,13 @@ func TestREQ136AC1UeberfuehrungLegtBeideArtikelGenauEinmalAn(t *testing.T) {
 		}
 	}
 	public, err := pub.Articles(ctx, DE)
-	if err != nil || len(public.Items) != 0 {
-		t.Fatalf("REQ-136-AC4: öffentliche Artikelliste muss leer bleiben, erhalten %+v", public.Items)
+	if err != nil || len(public.Items) != len(want) {
+		t.Fatalf("REQ-136-AC4: öffentliche Artikelliste mit %d Einträgen (Fehler %v), erwartet je Themenadresse genau einen", len(public.Items), err)
+	}
+	for _, item := range public.Items {
+		if _, known := want[item.TopicSlug]; !known || item.Id != ids[item.TopicSlug] {
+			t.Fatalf("REQ-136-AC4: Eintrag %d der öffentlichen Artikelliste mit Themenadresse %q, erwartet die Adresse seines Themas", item.Id, item.TopicSlug)
+		}
 	}
 	// Zweiter Start nach dem Löschen eines Artikels: keine erneute Anlage.
 	if err := e.DeleteArticle(ctx, ids["vibe-coding"]); err != nil {

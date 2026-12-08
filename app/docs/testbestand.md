@@ -68,6 +68,7 @@ Gekürzte Specs (Tests vorher → nachher):
 | Feature | Fidelity (`app/e2e/tests`) | Unit |
 |---|---|---|
 | Startseite mit Themenliste und KI-Readiness-Kurzcheck | `34-startseite-kurzcheck` (4): Einstieg mit Schaltfläche „KI Readiness“, Themenzeilen mit Pfeil, Kurzcheck mit Ergebnis, Sprachwechsel | `Home` |
+| „Aktuell im Fokus“: neueste Erstveröffentlichung zuerst, Liste ohne Nummern, Artikel-Topic (#164) | `34-startseite-kurzcheck` (in den 4 Tests): ungeordnete Liste ohne Nummern, bestehende Themeneinträge je einmal in ihrer Reihenfolge, Themenzeile DE/EN; `67-themenartikel` (in den 3 Tests): Reihenfolge nach Veröffentlichung und Bearbeiten, Artikel-Topic im Editor je Sprachfassung, Eintrag ohne Topic, Speichern ohne Schreibrecht | `articleTeaser`, `Home`, Redaktion `articlePreview`, Go `TestREQ164…` |
 | Themenartikel „Vibe Coding“ | `18-vibe-coding` (3): Inhalt DE/EN, Sprunglinks, Grafik | `ArticleView`, `articleMeta` |
 | Themenartikel „Softwareentwicklung“ | `19-softwareentwicklung` (2): Inhalt mit Autor, Stand und Lesezeit, Grafiken | `ArticleView`, `articleMeta` |
 | Redaktionelle Themenartikel | `67-themenartikel` (3): Inhalt und Status öffentlich, Zugriffsschutz, Editor | `ArticleBlocks`, Go `TestArticleValidation`, `TestREQ136…` |
