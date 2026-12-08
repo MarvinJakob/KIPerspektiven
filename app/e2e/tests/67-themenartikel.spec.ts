@@ -156,15 +156,7 @@ test.describe('Redaktionsoberfläche', () => {
         }
         // REQ-162-AC2: Der Link führt per Tastatur zum Artikel; dort stehen weiterhin Artikeltitel und Untertitel.
         await site.locator('#themen-liste a[href="/de/themenartikel/' + id + '"]').press('Enter');
-        await expect(site).toHaveURL(new RegExp('/de/themenartikel/' + id + '
-      await page.getByRole('button',{name:'Löschen',exact:true}).press('Enter');
-      await page.getByRole('button',{name:'Endgültig löschen'}).press('Enter');
-      await expect(page).toHaveURL(/\/redaktion\/themenartikel$/);
-      await expect(page.getByRole('link',{name:title})).toHaveCount(0);
-    } finally { await editor.send('DELETE',api+'/'+id); }
-  });
-});
-));
+        await expect(site).toHaveURL(new RegExp('/de/themenartikel/' + id + '$'));
         await expect(site.getByRole('heading', { level: 1 })).toHaveText(title);
         await expect(site.locator('main article .article-subtitle')).toHaveText(teaser.de.subtitle);
         await expect(site.locator('main article')).not.toContainText(teaser.de.title);
