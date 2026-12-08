@@ -92,6 +92,7 @@ type Querier interface {
 	ListAllPosts(ctx context.Context) ([]Post, error)
 	ListAllUserRoles(ctx context.Context) ([]UserRole, error)
 	// Oeffentlich ohne Artikel mit Themenadresse: Sie sind ueber ihr Thema erreichbar (REQ-136-AC4).
+	// Abstract-Titel und Abstract stammen aus derselben Fassung wie Titel und Untertitel (REQ-162-AC4).
 	ListArticleSummaries(ctx context.Context, arg ListArticleSummariesParams) ([]ListArticleSummariesRow, error)
 	// Ticket #155: Fassungen aller Artikel fuer die einmalige Umstellung der Grafikgroesse.
 	ListArticleTexts(ctx context.Context) ([]ListArticleTextsRow, error)

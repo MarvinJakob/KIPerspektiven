@@ -1014,6 +1014,10 @@ export interface components {
         ArticleText: {
             title: string;
             subtitle?: string;
+            /** @description Ticket #162: Überschrift des Teasers unter „Aktuell im Fokus“; leer gilt der Titel */
+            abstractTitle?: string;
+            /** @description Ticket #162: Kurztext des Teasers unter „Aktuell im Fokus“; leer gilt der Untertitel */
+            abstract?: string;
             /**
              * @description Ticket #136: schmale Lesespalte (Standard), breiter Lesefluss oder Magazin
              * @enum {string}
@@ -1061,6 +1065,10 @@ export interface components {
             id: number;
             title: string;
             subtitle?: string;
+            /** @description Ticket #162: Abstract-Titel der gewählten Fassung, sonst leer */
+            abstractTitle?: string;
+            /** @description Ticket #162: Abstract der gewählten Fassung, sonst leer */
+            abstract?: string;
             status?: components["schemas"]["PostStatus"];
         };
         ArticleList: {

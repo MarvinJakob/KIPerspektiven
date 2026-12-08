@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import { Icon } from '../components/Icon';
 import { useArticles } from '../api/client';
 import { home, type CheckAnswer } from '../i18n/home';
+import { articleTeaser } from '../lib/articleTeaser';
 import { auditPath } from '../lib/audit';
 import { prefersReducedMotion } from '../lib/jump';
 import { href, useLang } from '../lib/lang';
@@ -19,7 +20,8 @@ const number = (i: number) => String(i + 1).padStart(2, '0');
 /**
  * Startseite nach dem Home-Mock .mock/home/ (Ticket #34): typografischer Hero, zwei nummerierte Themenzeilen,
  * KI-Readiness-Kurzcheck (Variante 7) als letzter Abschnitt. Unter den beiden festen Themenzeilen folgt je
- * veröffentlichtem Themenartikel eine weitere Zeile (GET /api/articles). Den Profilteaser „Über mich“ hat #47
+ * veröffentlichtem Themenartikel eine weitere Zeile (GET /api/articles) mit Abstract-Titel und Abstract, ersatzweise
+ * Titel und Untertitel (#162). Den Profilteaser „Über mich“ hat #47
  * entfernt; das Profil bleibt über die Hauptnavigation erreichbar. Ohne Bilder und Illustrationen.
  * Im Hero steht seit #131 nur noch der Primärbutton zur Seite „KI Readiness“.
  */
@@ -79,13 +81,16 @@ export function Home() {
                 </span>
               </li>
             ))}
-            {articles.data?.map((entry, i) => <li key={entry.id}>
-              <span className="topic-number">{number(c.topics.length + i)}</span>
-              <div className="home-topic-copy"><h3>
-                <Link className="home-topic-link" to={href(lang, '/themenartikel/' + entry.id)}>{entry.title}</Link>
-              </h3>{entry.subtitle && <p>{entry.subtitle}</p>}</div>
-              <span className="home-topic-go" aria-hidden="true"><Icon name="arrowRight" /></span>
-            </li>)}
+            {articles.data?.map((entry, i) => {
+              const teaser = articleTeaser(entry);
+              return <li key={entry.id}>
+                <span className="topic-number">{number(c.topics.length + i)}</span>
+                <div className="home-topic-copy"><h3>
+                  <Link className="home-topic-link" to={href(lang, '/themenartikel/' + entry.id)}>{teaser.title}</Link>
+                </h3>{teaser.text && <p>{teaser.text}</p>}</div>
+                <span className="home-topic-go" aria-hidden="true"><Icon name="arrowRight" /></span>
+              </li>;
+            })}
           </ol>
         </div>
       </section>

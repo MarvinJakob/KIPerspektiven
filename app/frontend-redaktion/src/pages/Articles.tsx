@@ -11,6 +11,7 @@ import './Articles.css';
 
 /**
  * Themenartikel der Redaktion (#67, #136): Übersicht und Editor mit deutscher und optionaler englischer Fassung.
+ * Abstract-Titel und Abstract je Fassung kündigen den Artikel auf der Startseite an (#162).
  * Speichern prüft zuerst die Titel, dann die Alternativtexte aller Bilder; eine leere englische Fassung wird nicht
  * gesendet. Veröffentlichen und Zurücknehmen speichern den aktuellen Stand mit dem neuen Status.
  */
@@ -164,6 +165,19 @@ function Editor({ article, me, authors }: { article?: Article; me: Me; authors: 
           value={content.title} onChange={e => { change({ ...content, title: e.target.value }); setInvalidTitle(undefined); }} />
         {invalidTitle === language && <p id="title-error" role="alert">Bitte einen Titel eingeben.</p>}
         <label>Untertitel<input value={content.subtitle ?? ''} onChange={e => change({ ...content, subtitle: e.target.value })} /></label>
+        {/* Ticket #162: Überschrift und Kurztext des Teasers der Startseite, je Sprachfassung und optional. Die
+            Beschriftungen stehen neben den Feldern, damit der Feldinhalt nicht Teil des Feldnamens wird. */}
+        <label htmlFor="article-abstract-title">Abstract-Titel</label>
+        <input id="article-abstract-title" aria-describedby="abstract-hint" value={content.abstractTitle ?? ''}
+          onChange={e => change({ ...content, abstractTitle: e.target.value })} />
+        <label htmlFor="article-abstract">Abstract</label>
+        <textarea id="article-abstract" rows={3} aria-describedby="abstract-hint" value={content.abstract ?? ''}
+          onChange={e => change({ ...content, abstract: e.target.value })} />
+        <p id="abstract-hint" className="field-hint">
+          {article?.topicSlug
+            ? 'Dieser Artikel erscheint unter seiner Themenadresse. Die Startseite zeigt dafür einen festen Eintrag; Abstract-Titel und Abstract erscheinen dort nicht.'
+            : 'Abstract-Titel und Abstract kündigen den Artikel auf der Startseite unter „Aktuell im Fokus“ an. Bleibt ein Feld leer, steht dort der Titel beziehungsweise der Untertitel.'}
+        </p>
         <ArticleEditor key={language} blocks={content.blocks} layout={content.layout ?? 'column'}
           onChange={blocks => { setNotice(''); change(current => ({ ...current, blocks })); }} onBusy={setBusy} />
         <p>Status · {status === 'draft' ? 'Entwurf' : 'Veröffentlicht'}{dirty && ' · Ungespeicherte Änderungen'}</p>

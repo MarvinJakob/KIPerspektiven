@@ -71,6 +71,7 @@ Gekürzte Specs (Tests vorher → nachher):
 | Themenartikel „Vibe Coding“ | `18-vibe-coding` (3): Inhalt DE/EN, Sprunglinks, Grafik | `ArticleView`, `articleMeta` |
 | Themenartikel „Softwareentwicklung“ | `19-softwareentwicklung` (2): Inhalt mit Autor, Stand und Lesezeit, Grafiken | `ArticleView`, `articleMeta` |
 | Redaktionelle Themenartikel | `67-themenartikel` (3): Inhalt und Status öffentlich, Zugriffsschutz, Editor | `ArticleBlocks`, Go `TestArticleValidation`, `TestREQ136…` |
+| Abstract-Titel und Abstract im Teaser der Startseite (#162) | `67-themenartikel` (in den 3 Tests): Pflege im Editor je Sprachfassung, Teaser DE/EN mit Weg zum Artikel, Artikel ohne Abstract, Entwurf, Speichern ohne Schreibrecht | `articleTeaser`, `Home`, Redaktion `articlePreview`, Go `TestREQ162…`, `TestREQ64APIRechteJePfad` |
 | Bildgröße in Themenartikeln (#155) | – (Maße bei der Umsetzung einmalig nachgewiesen, Ticket #155) | `ArticleBlocks`, `articleDoc`, Go `TestArticleValidation` |
 | Vorschau für Themenartikel | `141-themenartikel-vorschau` (5): Vorschau mit ungespeichertem Stand, gleicher Aufbau wie die veröffentlichte Seite, Sprachfassung mit Rückkehr zum Editor, Hinweis bei leerer Fassung, Zugriffsschutz | `articlePreview` (beide Frontends), `ArticlePreview`, Go `TestREQ141…` |
 | News: Übersicht, Beitrag, Nachladen | `20-blog` (4), `75-blog-nachladen` (1), `76-news` (2) | `Blog`, `Post`, `PostRow`, `PostAuthor`, Go `TestREQ75…` |

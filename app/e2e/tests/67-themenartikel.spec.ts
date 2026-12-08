@@ -149,7 +149,9 @@ test.describe('Redaktionsoberfläche', () => {
         for (const lang of ['en', 'de'] as const) {
           const link = await openHome(lang);
           await expect(link).toHaveText(teaser[lang].title);
-          const entry = site.locator('#themen-liste > li').filter({ has: link });
+          // Der innere Locator gilt relativ zum Listeneintrag.
+          const entry = site.locator('#themen-liste > li').filter({ has: site.locator('a[href="/' + lang + '/themenartikel/' + id + '"]') });
+          await expect(entry).toHaveCount(1);
           await expect(entry.locator('.home-topic-copy > p')).toHaveText(teaser[lang].text);
           await expect(entry).not.toContainText(teaser[lang].article);
           await expect(entry).not.toContainText(teaser[lang].subtitle);
